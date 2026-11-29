@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pagesIssueUrl, parsePagesIssue } from '../../gcp/state-connector/adapters/tx-search-issue.js';
-import { observeIssue, readPublishedIssue, searchUrl, searchWindow } from '../texas-register-evidence.mjs';
+import { observeIssue, readPublishedIssue, searchUrl, searchWindow, shiftDate } from '../texas-register-evidence.mjs';
 const now = new Date('2026-11-26T17:48:14Z');
 const sourceSha = '3e5aa9c2f61958b6ed55b2620746ea36fa00bed8';
 const rows = (date, count = 20) => ({ issueDates: Array(count).fill(date), officialRowCount: count });
@@ -151,9 +151,10 @@ function runProducerFixture(t, browserFixture, fetchFixture) {
     env: { ...process.env, GITHUB_SHA: 'a'.repeat(40) },
     encoding: 'utf8', timeout: 15000
   });
-  const [trace, report] = stdout.trim().split('\n').map(JSON.parse);
+  const traces = stdout.trim().split('\n').map(JSON.parse);
+  const report = traces.pop();
   assert.deepEqual(JSON.parse(readFileSync(output, 'utf8')), report);
-  return { trace, report, stdout };
+  return { trace: traces[0], traces, report, stdout };
 }
 
 test('Texas production entrypoint logs a bounded browser timeout and retains only the verified observation', (t) => {
@@ -239,4 +240,100 @@ test('Texas producer keeps Chrome startup and form readiness budgets separate', 
   assert.equal(report.issueDate, window.end);
   assert.equal(report.observationStatus, undefined);
   assert.equal(report.sourceSha, 'a'.repeat(40));
+});
+
+test('Texas Pages watchdog covers two slow Rule waits and bounded retention', (t) => {
+  const workflow = readFileSync(new URL('../../.github/workflows/deploy-pages.yml', import.meta.url), 'utf8');
+  const watchdogSeconds = Number(workflow.match(/run: timeout (\d+)s env -i [^\n]*node scripts\/build_texas_register_search\.mjs/)?.[1]);
+  const window = searchWindow(now);
+  const firstIssue = shiftDate(window.end, -2);
+  const display = date => [date.slice(5, 7), date.slice(8), date.slice(0, 4)].join('/');
+  const prior = verifiedArtifact(new Date(now.getTime() - 60_000));
+  const reportFor = (deadlineSeconds, failSecondSearch) => {
+    // Run the production entrypoint with a deterministic clock and model the outer watchdog.
+    const browserFixture = `
+      const advance = ms => globalThis.advanceFixtureClock(ms);
+      const role = { count: async () => 1, click: async () => advance(1250) };
+      const rule = { filter: () => rule, waitFor: async ({timeout}) => {
+        if (timeout !== 14000) throw new Error('unexpected Rule deadline');
+        advance(13900);
+      } };
+      let searches = 0;
+      export const chromium = { launch: async ({timeout}) => {
+        if (timeout !== 20000) throw new Error('unexpected Chrome launch deadline');
+        advance(19900);
+        return {
+          newPage: async () => {
+            advance(1500);
+            const second = ++searches === 2;
+            const fail = second && ${failSecondSearch};
+            const grid = { filter: () => grid, isVisible: async () => false,
+              waitFor: async ({timeout}) => {
+                if (timeout !== 14000) throw new Error('unexpected results deadline');
+                advance(fail ? timeout : 13400);
+                if (fail) throw Object.assign(new Error('modeled grid timeout'), {name: 'TimeoutError'});
+              },
+              evaluate: async () => ({displayed: [second ? ${JSON.stringify(display(window.end))} :
+                ${JSON.stringify(display(firstIssue))}], officialRowCount: 1})
+            };
+            return {
+              setDefaultTimeout: timeout => {
+                if (timeout !== 6500) throw new Error('unexpected action deadline');
+              },
+              goto: async (url, {timeout}) => {
+                if (url !== ${JSON.stringify(searchUrl)} || timeout !== 12000) throw new Error('unexpected navigation');
+                advance(11900);
+                return {ok: () => true, status: () => 200};
+              },
+              url: () => ${JSON.stringify(searchUrl)},
+              getByRole: (name, options) => name === 'combobox' ? rule :
+                options?.name === 'Search' ? {click: async () => advance(1000)} : role,
+              getByLabel: label => ({locator: () => ({getByRole: () => role}),
+                inputValue: async () => label !== 'Issue Date From' ? ${JSON.stringify(display(window.end))} :
+                  second ? ${JSON.stringify(display(shiftDate(firstIssue, 1)))} : ${JSON.stringify(display(window.start))}
+              }),
+              locator: () => grid,
+              close: async () => {}
+            };
+          },
+          close: async () => advance(2500)
+        };
+      } };`;
+    return runProducerFixture(t, browserFixture, `
+      let elapsed = 0;
+      globalThis.advanceFixtureClock = ms => {
+        elapsed += ms;
+        if (elapsed >= ${deadlineSeconds} * 1000) process.exit(124);
+      };
+      Object.defineProperty(performance, 'now', {value: () => elapsed});
+      const RealDate = Date;
+      globalThis.Date = class extends RealDate {
+        constructor(...args) { super(...(args.length ? args : [${now.getTime()}])); }
+        static now() { return ${now.getTime()} + elapsed; }
+      };
+      globalThis.fetch = async (url, options) => {
+        if (!${failSecondSearch} || url !== ${JSON.stringify(pagesIssueUrl)} ||
+          options.redirect !== 'error' || options.credentials !== 'omit') throw new Error('unexpected fixture request');
+        globalThis.advanceFixtureClock(7900);
+        return new Response(${JSON.stringify(JSON.stringify(prior))});
+      };`);
+  };
+
+  assert.throws(() => reportFor(110, false), { status: 124 });
+  const fresh = reportFor(watchdogSeconds, false);
+  assert.deepEqual(fresh.traces.map(trace => [trace.search, trace.timingsMs.controls, trace.outcome]),
+    [[1, 13900, 'completed'], [2, 13900, 'completed']]);
+  assert.equal(fresh.report.issueDate, window.end);
+  assert.equal(fresh.report.latestProof, 'upper_bound_row');
+  assert.equal(fresh.report.observationStatus, undefined);
+
+  const retained = reportFor(watchdogSeconds, true);
+  assert.deepEqual(retained.traces.map(trace => [trace.search, trace.timingsMs.controls, trace.outcome]),
+    [[1, 13900, 'completed'], [2, 13900, 'failed']]);
+  assert.equal(retained.report.observationStatus, 'retained');
+  assert.equal(retained.report.issueDate, prior.issueDate);
+  assert.equal(retained.report.observedAt, prior.observedAt);
+  assert.equal(retained.report.sourceSha, prior.sourceSha);
+  assert.equal(retained.report.acquisition.status, 'failed');
+  assert.equal(watchdogSeconds, 125);
 });
