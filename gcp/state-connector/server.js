@@ -39,7 +39,18 @@ function isAuthorized(req) {
   return String(req.headers['x-api-key'] || '').trim() === API_KEY;
 }
 
-async function fetchText(url) {
+async function readBoundedText(response, maxBytes) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of response.body) {
+    size += chunk.byteLength;
+    if (size > maxBytes) throw new Error('State snapshot exceeds the response limit.');
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+async function fetchText(url, { maxBytes, redirect } = {}) {
   const cached = upstreamCache.get(url);
   if (cached && Date.now() - cached.fetchedAt < CACHE_TTL_MS) {
     return cached.text;
@@ -53,9 +64,14 @@ async function fetchText(url) {
         'Accept-Language': 'en-US,en;q=0.9',
         'User-Agent': USER_AGENT
       },
-      signal: controller.signal
+      signal: controller.signal,
+      redirect
     });
-    const text = await response.text();
+    if (maxBytes && (!response.ok || !response.body)) {
+      void response.body?.cancel().catch(() => {});
+      throw new Error(`HTTP ${response.status} for ${url}`);
+    }
+    const text = maxBytes ? await readBoundedText(response, maxBytes) : await response.text();
     if (!response.ok) {
       throw new Error(`HTTP ${response.status} for ${url}`);
     }

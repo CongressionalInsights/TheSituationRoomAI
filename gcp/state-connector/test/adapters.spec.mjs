@@ -23,9 +23,8 @@ import {
   parseRegisterIssues as parseNorthCarolinaRulemaking
 } from '../adapters/nc.js';
 import northCarolina from '../adapters/nc.js';
-import {
-  parseExecutiveOrders as parseTexasExecutiveOrders,
-  parseRulemakingFeed as parseTexasRulemaking
+import texas, {
+  parseExecutiveOrders as parseTexasExecutiveOrders
 } from '../adapters/tx.js';
 import {
   parseExecutiveOrders as parseVirginiaExecutiveOrders,
@@ -232,23 +231,6 @@ test('Texas executive order table keeps title, URL, date, and agency scoped to o
   assertDatePart(rows[0], '2025-09-10');
 });
 
-test('Texas rulemaking parser emits one canonical dated issue and drops PDF/archive navigation', () => {
-  const rows = parseTexasRulemaking(fixture('tx-rulemaking.xml'));
-  assert.equal(rows.length, 1);
-  assert.deepEqual(
-    pickStable(rows[0]),
-    {
-      id: 'TX:rulemaking:July 3, 2026',
-      title: 'Texas Register issue for July 3, 2026',
-      url: 'http://www.sos.state.tx.us/texreg/archive/July32026/index.html',
-      agency: 'Texas Secretary of State'
-    }
-  );
-  assert.equal(rows[0].updatedAt, '2026-07-03T00:00:00.000Z');
-  assert.match(rows[0].summary, /PDF rendering: http:\/\/www\.sos\.state\.tx\.us\/texreg\/pdf\/backview\/0703\/index\.shtml/);
-  assert.ok(!rows.some((row) => /PDF format|available electronically|1976/i.test(`${row.title} ${row.updatedAt}`)));
-});
-
 test('Virginia executive order listing keeps title, URL, date, and agency scoped to one entry', () => {
   const rows = parseVirginiaExecutiveOrders(fixture('va-executive-orders.html'));
   assert.equal(rows.length, 2);
@@ -298,3 +280,43 @@ function pickStable(row) {
 function assertDatePart(row, expectedDate) {
   assert.equal(row.updatedAt.slice(0, 10), expectedDate);
 }
+
+test('Texas rulemaking uses only the verified Pages issue and truthfully links the official search', async (t) => {
+  t.mock.method(Date, 'now', () => Date.parse('2026-11-26T18:00:00Z'));
+  const snapshot = {
+    schema: 'tsr-texas-register-search/v1', status: 'available',
+    sourceUrl: 'https://texas-sos.appianportalsgov.com/rules-and-meetings?interface=SEARCH_TEXAS_REGISTER',
+    sourceSha: '1234567890abcdef1234567890abcdef12345678',
+    observedAt: '2026-11-26T17:55:11.017Z',
+    window: { start: '2026-11-18', end: '2026-11-27' },
+    issueDate: '2026-11-27', latestProof: 'upper_bound_row', sampleRows: 20
+  };
+  const calls = [];
+  const rows = await texas.fetchRulemaking({ fetchText: async (url, options) => {
+    calls.push({ url, options });
+    return JSON.stringify(snapshot);
+  } });
+  assert.deepEqual(calls, [{
+    url: 'https://congressionalinsights.github.io/TheSituationRoomAI/data/feeds/texas-register-current-issue.json',
+    options: { maxBytes: 4096, redirect: 'error' }
+  }]);
+  assert.deepEqual(rows.map(row => ({ ...pickStable(row), updatedAt: row.updatedAt, source: row.source })), [{
+    id: 'TX:rulemaking:November 27, 2026', title: 'Texas Register issue for November 27, 2026',
+    url: snapshot.sourceUrl, agency: 'Texas Secretary of State', updatedAt: '2026-11-27T00:00:00.000Z',
+    source: 'Texas Register'
+  }]);
+  assert.match(rows[0].summary, /official Texas Register public search/);
+  for (const altered of [
+    { observedAt: '2026-11-26T14:00:00.000Z' }, { observedAt: '2026-11-26T18:01:00.000Z' },
+    { observedAt: { toString: 0 } },
+    { issueDate: '2026-11-17' }, { issueDate: '2026-11-26' }, { status: 'unavailable' },
+    { sourceUrl: 'https://example.com' }, { sourceSha: 'not-a-sha' }, { sampleRows: 21 },
+    { window: { ...snapshot.window, end: '2026-11-28' } }, { schema: 'other' }
+  ]) {
+    await assert.rejects(texas.fetchRulemaking({ fetchText: async () => JSON.stringify({ ...snapshot, ...altered }) }),
+      /evidence is unavailable or stale/);
+  }
+  await assert.rejects(texas.fetchRulemaking({ fetchText: async () => '<html>Denied</html>' }), /evidence is unavailable or stale/);
+  const refused = new Error('HTTP 503');
+  await assert.rejects(texas.fetchRulemaking({ fetchText: async () => { throw refused; } }), refused);
+});

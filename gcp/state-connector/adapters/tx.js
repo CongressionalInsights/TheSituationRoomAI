@@ -1,10 +1,10 @@
-import { absoluteUrl, cleanText, makeSignal, rssItems, uniqueSignals } from './helpers.js';
+import { absoluteUrl, cleanText, makeSignal, uniqueSignals } from './helpers.js';
+
+import { parsePagesIssue, pagesIssueUrl, officialSearchUrl } from './tx-search-issue.js';
 
 const state = 'TX';
 const stateName = 'Texas';
-const registerFeedUrl = 'https://www.sos.state.tx.us/texreg/texreg.xml';
 const executiveOrdersUrl = 'https://lrl.texas.gov/legeLeaders/governors/searchproc.cfm?govdoctypeID=5&governorID=45';
-const minimumRegisterIssueYear = 2024;
 
 export function parseExecutiveOrders(html) {
   const results = [];
@@ -34,63 +34,28 @@ export function parseExecutiveOrders(html) {
   return uniqueSignals(results);
 }
 
-export function parseRulemakingFeed(text) {
-  const byIssueDate = new Map();
-  for (const item of rssItems(text)) {
-    const issueDate = issueDateFromTexasRegisterItem(item);
-    if (!issueDate) continue;
-    const current = byIssueDate.get(issueDate) || {
-      issueDate,
-      htmlUrl: '',
-      pdfUrl: '',
-      summary: `Texas Register issue for ${issueDate}.`
-    };
-    if (/pdf format/i.test(item.title)) {
-      current.pdfUrl = absoluteUrl(item.url, registerFeedUrl);
-    } else {
-      current.htmlUrl = absoluteUrl(item.url, registerFeedUrl);
-    }
-    byIssueDate.set(issueDate, current);
-  }
-
-  const results = [];
-  for (const issue of byIssueDate.values()) {
-    if (!issue.htmlUrl) continue;
-    const summary = issue.pdfUrl
-      ? `${issue.summary} PDF rendering: ${issue.pdfUrl}`
-      : issue.summary;
-    results.push(makeSignal({
-      id: `${state}:rulemaking:${issue.issueDate}`,
-      title: `Texas Register issue for ${issue.issueDate}`,
-      summary,
-      url: issue.htmlUrl,
-      updatedAt: issue.issueDate,
+export default {
+  state,
+  stateName,
+  async fetchRulemaking(ctx) {
+    const artifact = await ctx.fetchText(pagesIssueUrl, { maxBytes: 4096, redirect: 'error' });
+    const issueDate = parsePagesIssue(artifact);
+    if (!issueDate) throw new Error('Texas Register current public search evidence is unavailable or stale.');
+    const day = new Date(issueDate + 'T00:00:00Z').toLocaleDateString('en-US', {
+      timeZone: 'UTC', month: 'long', day: 'numeric', year: 'numeric'
+    });
+    return [makeSignal({
+      id: `${state}:rulemaking:${day}`,
+      title: `Texas Register issue for ${day}`,
+      summary: `Issue dated ${day}, verified in the Texas Secretary of State’s official Texas Register public search. This is one issue record.`,
+      url: officialSearchUrl,
+      updatedAt: issueDate,
       state,
       agency: 'Texas Secretary of State',
       status: 'published',
       source: 'Texas Register',
       signalType: 'rulemaking'
-    }));
-  }
-  return uniqueSignals(results);
-}
-
-function issueDateFromTexasRegisterItem(item) {
-  const text = `${item.title || ''} ${item.summary || ''}`;
-  const match = text.match(/\bTexas Register issue for (?<date>[A-Z][a-z]+\s+\d{1,2},\s+\d{4})\b/i);
-  const issueDate = cleanText(match?.groups?.date || '');
-  if (!issueDate) return '';
-  const year = Number(issueDate.match(/\b(?<year>\d{4})$/)?.groups?.year || 0);
-  if (!Number.isFinite(year) || year < minimumRegisterIssueYear) return '';
-  return issueDate;
-}
-
-export default {
-  state,
-  stateName,
-  async fetchRulemaking(ctx) {
-    const text = await ctx.fetchText(registerFeedUrl);
-    return parseRulemakingFeed(text);
+    })];
   },
   async fetchExecutiveOrders(ctx) {
     const html = await ctx.fetchText(executiveOrdersUrl);
