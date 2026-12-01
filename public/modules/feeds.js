@@ -136,7 +136,8 @@ export function createFeedManager({ state, elements, helpers }) {
         errorMessage: result.errorMessage,
         fetchedAt: result.fetchedAt,
         count: result.items.length,
-        stale
+        stale,
+        ...(result.feedHealthWarning ? { feedHealthWarning: result.feedHealthWarning } : {})
       };
     });
   };
@@ -296,15 +297,7 @@ export function createFeedManager({ state, elements, helpers }) {
         const [result] = await fetchFeedBatch([feed], true, true);
         if (!result) continue;
         appliedResults.push(result);
-        const stale = !result.error && ((result.feed.id === 'gdacs-alerts' && Boolean(result.stale)) || isFeedStale(result.feed, result));
-        state.feedStatus[result.feed.id] = {
-          httpStatus: result.httpStatus,
-          error: result.error,
-          errorMessage: result.errorMessage,
-          fetchedAt: result.fetchedAt,
-          count: result.items.length,
-          stale
-        };
+        updateFeedStatusFromResults([result]);
         result.items.forEach((item) => {
           const key = item.url || item.title;
           if (!key || seen.has(key)) return;
@@ -364,15 +357,7 @@ export function createFeedManager({ state, elements, helpers }) {
         const [result] = await fetchFeedBatch([feed], true, true);
         if (!result) continue;
         appliedResults.push(result);
-        const stale = !result.error && ((result.feed.id === 'gdacs-alerts' && Boolean(result.stale)) || isFeedStale(result.feed, result));
-        state.feedStatus[result.feed.id] = {
-          httpStatus: result.httpStatus,
-          error: result.error,
-          errorMessage: result.errorMessage,
-          fetchedAt: result.fetchedAt,
-          count: result.items.length,
-          stale
-        };
+        updateFeedStatusFromResults([result]);
         result.items.forEach((item) => {
           const key = item.url || item.title;
           if (!key || seen.has(key)) return;
