@@ -6893,6 +6893,8 @@ async function fetchFeed(feed, query, force = false, requestParams = {}) {
             ? 'GDACS recent updates (four-day product, up to 100 events). Original publication is unknown.'
             : 'Cached GDACS data; primary freshness is unverified.' } : {})
       } : {}),
+      ...(feed.id === 'guardian-world' && !error && payload.fallback === 'live-cache'
+        ? { feedHealthWarning: 'Cached Guardian articles' } : {}),
       reuseBlocked: Boolean(payload.stale || payload.fallback || payload.fallbackUsed || payload.warning)
     };
   } catch (err) {
@@ -8286,46 +8288,7 @@ function renderSignals() {
       : (state.refreshing ? 'Fetching feeds…' : 'No market signals yet');
   }
 
-  if (elements.signalHealthChip) {
-    const degraded = criticalFeedIds
-      .map((id) => state.feedStatus[id])
-      .filter((status) => {
-        if (!status) return false;
-        if (status.stale) return true;
-        if (!status.error) return false;
-        if (status.error === 'requires_key' || status.error === 'requires_config' || status.error === 'missing_server_key') return false;
-        return true;
-      });
-    const degradedFeedIds = criticalFeedIds.filter((id) => {
-      const status = state.feedStatus[id];
-      if (!status) return false;
-      if (status.stale) return true;
-      if (!status.error) return false;
-      if (status.error === 'requires_key' || status.error === 'requires_config' || status.error === 'missing_server_key') return false;
-      return true;
-    });
-    const degradedNames = degradedFeedIds
-      .map((id) => state.feeds.find((feed) => feed.id === id)?.name || id);
-    if (degraded.length) {
-      elements.signalHealthChip.textContent = `Feed Health: Degraded (${degraded.length})`;
-      elements.signalHealthChip.classList.add('degraded');
-      elements.signalHealthChip.classList.remove('healthy');
-      if (elements.signalHealthDetail) {
-        const shortList = degradedNames.slice(0, 3).join(', ');
-        const suffix = degradedNames.length > 3 ? ` +${degradedNames.length - 3} more` : '';
-        elements.signalHealthDetail.textContent = `Degraded: ${shortList}${suffix}`;
-        elements.signalHealthDetail.title = degradedNames.join(', ');
-      }
-    } else {
-      elements.signalHealthChip.textContent = 'Feed Health: Healthy';
-      elements.signalHealthChip.classList.add('healthy');
-      elements.signalHealthChip.classList.remove('degraded');
-      if (elements.signalHealthDetail) {
-        elements.signalHealthDetail.textContent = '';
-        elements.signalHealthDetail.removeAttribute('title');
-      }
-    }
-  }
+  renderSignalFeedHealth();
 
   renderAnalysisStory();
 
@@ -8335,6 +8298,31 @@ function renderSignals() {
     localItems: localItems.length,
     marketCount
   };
+}
+
+function renderSignalFeedHealth() {
+  if (!elements.signalHealthChip) return;
+  const degradedNames = criticalFeedIds.filter((id) => {
+    const status = state.feedStatus[id];
+    if (!status) return false;
+    if (status.stale || status.feedHealthWarning) return true;
+    return status.error && !['requires_key', 'requires_config', 'missing_server_key'].includes(status.error);
+  }).map((id) => state.feedStatus[id].feedHealthWarning || state.feeds.find((feed) => feed.id === id)?.name || id);
+
+  const count = degradedNames.length;
+  elements.signalHealthChip.textContent = count ? `Feed Health: Degraded (${count})` : 'Feed Health: Healthy';
+  elements.signalHealthChip.classList.add(count ? 'degraded' : 'healthy');
+  elements.signalHealthChip.classList.remove(count ? 'healthy' : 'degraded');
+  if (!elements.signalHealthDetail) return;
+  if (count) {
+    const shown = degradedNames.slice(0, 3).join(', ');
+    const suffix = count > 3 ? ` +${count - 3} more` : '';
+    elements.signalHealthDetail.textContent = `Degraded: ${shown}${suffix}`;
+    elements.signalHealthDetail.title = degradedNames.join(', ');
+  } else {
+    elements.signalHealthDetail.textContent = '';
+    elements.signalHealthDetail.removeAttribute('title');
+  }
 }
 
 function buildNewsItems(clusters) {
@@ -8381,6 +8369,7 @@ function getEnergyNewsItems() {
 }
 
 function renderFeedHealth() {
+  renderSignalFeedHealth();
   if (!elements.feedHealth) return;
   if (!Object.keys(state.feedStatus).length) {
     elements.feedHealth.innerHTML = '<div class="settings-note">Fetching feeds...</div>';

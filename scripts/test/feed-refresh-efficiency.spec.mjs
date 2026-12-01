@@ -429,6 +429,95 @@ test('GDACS published fallback remains visibly stale despite a fresh build times
   assert.equal(f.state.feedStatus[f.feed.id].errorMessage, result.errorMessage);
   assert.equal(f.state.feedStatus[f.feed.id].count, 1);
 });
+
+test('Guardian Feed Health labels cached articles on Feed and Pages and clears the label on direct recovery', async (t) => {
+  const fetchSource = appSource.slice(appSource.indexOf('async function fetchFeed('), appSource.indexOf('\nfunction getH3Lib('));
+  const renderSource = appSource.slice(appSource.indexOf('function renderSignals('), appSource.indexOf('\nfunction getStaticAnalysisStamp('));
+  const criticalFeedIds = appSource.slice(appSource.indexOf('const criticalFeedIds ='), appSource.indexOf('\nconst ANALYSIS_NOISE_TOKENS'));
+  const html = fs.readFileSync(new URL('../../public/index.html', import.meta.url), 'utf8');
+  const staleSource = appSource.slice(appSource.indexOf('function isFeedStale('), appSource.indexOf('\nconst usStateCodes'));
+  const element = id => {
+    assert.ok(html.includes('id="' + id + '"'));
+    assert.ok(appSource.includes("document.getElementById('" + id + "')"));
+    const classes = new Set();
+    return {
+      textContent: '',
+      classList: { add: name => classes.add(name), remove: name => classes.delete(name), contains: name => classes.has(name) },
+      removeAttribute(name) { delete this[name]; }
+    };
+  };
+  const proxy = { httpStatus: 200, stale: true, fallback: 'live-cache', fetchedAt: 1796041405478 };
+  const pages = { httpStatus: 200, stale: false, fallback: 'live-cache', fetchedAt: 1796040709503 };
+
+  for (const [name, cached] of Object.entries({ proxy, pages })) {
+    await t.test(name, async (subtest) => {
+      const f = fixture(subtest);
+      f.advance(Date.parse('2026-11-30T12:26:33.586Z') - fixture.now);
+      f.context.static = name === 'pages';
+      Object.assign(f.feed, { id: 'guardian-world', name: 'The Guardian World', ttlMinutes: 60, supportsQuery: false });
+      const elements = {
+        signalHealthChip: element('signalHealthChip'),
+        signalHealthDetail: element('signalHealthDetail')
+      };
+      let payload = cached;
+      let newest = 1795910573000;
+      const fetchFeed = new Function(
+        'isStaticMode', 'buildStateFeedRequestParams', 'getKeyConfig', 'apiFetch', 'parseRss',
+        `${fetchSource}; return fetchFeed;`
+      )(() => f.context.static, () => ({}), () => ({}),
+        async () => ({ status: 200, json: async () => ({ ...payload, body: '<rss><channel/></rss>' }) }),
+        () => [{ title: 'Fixture article', url: 'https://fixture.invalid/article', publishedAt: newest }]);
+      const isFeedStale = new Function('state', `${staleSource}; return isFeedStale;`)(f.state);
+      const renderers = new Function('state', 'elements', 'getLocalItems', 'applyLanguageFilter',
+        'applyFreshnessFilter', 'renderAnalysisStory',
+        criticalFeedIds + '; ' + renderSource + '; return { renderSignals, renderFeedHealth };')(
+        f.state, elements, () => [], items => items, items => items, () => {});
+      const manager = createFeedManager({ state: f.state, elements, helpers: {
+        ...f.helpers, fetchFeed, isFeedStale, ...renderers
+      } });
+
+      const assertCacheLabel = () => {
+        assert.equal(elements.signalHealthChip.textContent, 'Feed Health: Degraded (1)');
+        assert.equal(elements.signalHealthChip.classList.contains('degraded'), true);
+        assert.equal(elements.signalHealthDetail.textContent, 'Degraded: Cached Guardian articles');
+      };
+      if (name === 'proxy') await manager.refreshFeeds([f.feed.id]);
+      else await manager.refreshAll();
+      assertCacheLabel();
+      assert.equal(f.state.feedStatus[f.feed.id].stale, false, 'retrieval-age and retry bookkeeping stay separate');
+      assert.equal(f.state.feedStatus[f.feed.id].error, null);
+      assert.equal(f.state.items[0].publishedAt, 1795910573000);
+
+      if (name === 'proxy') {
+        f.state.feedStatus[f.feed.id] = { error: 'fetch_failed' };
+      } else {
+        f.state.settings.superMonitor = true;
+        f.state.lastStaleRetry = Date.now() - 121_000;
+        f.state.feedStatus[f.feed.id] = { stale: true, fetchedAt: Date.now() - 75 * 60_000 };
+      }
+      renderers.renderFeedHealth();
+      assert.equal(elements.signalHealthDetail.textContent, 'Degraded: The Guardian World');
+      if (name === 'proxy') await manager.retryFailedFeeds();
+      else await manager.retryStaleFeeds([]);
+      assertCacheLabel();
+
+      payload = { httpStatus: 200, stale: false, fetchedAt: Date.now() };
+      newest = Date.now() - 6 * 60_000;
+      await manager.refreshFeeds([f.feed.id], { rerender: false });
+      assert.equal(elements.signalHealthChip.textContent, 'Feed Health: Healthy');
+      assert.equal(elements.signalHealthChip.classList.contains('degraded'), false);
+      assert.equal(elements.signalHealthDetail.textContent, '');
+      assert.equal(elements.signalHealthDetail.title, undefined);
+      assert.equal(f.state.items[0].publishedAt, newest);
+
+      f.feed.id = 'bbc-world';
+      payload = cached;
+      await manager.refreshFeeds([f.feed.id], { rerender: false });
+      assert.equal(elements.signalHealthChip.textContent, 'Feed Health: Healthy');
+    });
+  }
+});
+
 test('GDACS static builder explicitly marks live-cache fallback stale without changing the body', () => {
   const source = fs.readFileSync(new URL('../build_static_cache.mjs', import.meta.url), 'utf8');
   const start = source.indexOf('  if (payload.error && isRssFeed) {');
