@@ -984,3 +984,30 @@ test('Historical LDA planning computes only the current search and retains provi
   assert.equal(failed.ldaTraversal.complete, false);
   assert.ok(failed.ldaTraversal.next.cursor);
 });
+
+
+test('aggregate money-flow failure keeps safe details and makes one sample call', async () => {
+  for (const [response, category, httpStatus] of [
+    [{ ok: false, error: 'timeout', message: 'secret fixture' }, 'timeout', null],
+    [{ ok: false, error: 'network_error' }, 'network_error', null],
+    [{ ok: false, error: 'response_too_large' }, 'response_too_large', null],
+    [{ ok: false, status: 503, error: 'secret fixture' }, 'http_error', 503],
+    [{ ok: false, status: '503', error: 'secret fixture' }, 'unknown', null],
+    [{ ok: true, status: 200, data: { items: null } }, 'invalid_response', 200],
+  ]) {
+    let calls = 0;
+    const report = await auditMoneyFlows({ mcp: 'https://example.test/mcp' }, async (...args) => {
+      calls++;
+      assert.deepEqual(args[4], { retry: false });
+      return response;
+    });
+    assert.equal(calls, 1);
+    assert.equal(report.status, 'degraded');
+    assert.equal(report.coverage, null);
+    assert.deepEqual(report.sources, {});
+    assert.deepEqual(report.acquisitionFailure, { category, httpStatus });
+    assert.equal(report.alerts[0].regressionClass, 'money-flow-acquisition-failed');
+    assert.match(report.alerts[0].message, /activity is unknown/);
+    assert.doesNotMatch(JSON.stringify(report), /secret fixture/);
+  }
+});
