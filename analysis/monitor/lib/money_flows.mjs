@@ -1,6 +1,18 @@
 import { callMcpTool } from './client.mjs';
 import { createAlert } from './reporting.mjs';
 
+const TRANSPORT_FAILURES = new Set(['timeout', 'network_error', 'response_too_large', 'invalid_response', 'mcp_error']);
+
+function describeAcquisitionFailure(response) {
+  const status = response?.status;
+  const httpStatus = Number.isInteger(status) && status >= 100 && status <= 599 ? status : null;
+  const error = response?.error;
+  const category = TRANSPORT_FAILURES.has(error) ? error
+    : httpStatus >= 400 ? 'http_error'
+    : response?.ok ? 'invalid_response' : 'unknown';
+  return { category, httpStatus };
+}
+
 export function inspectMoneyFlows(response) {
   const alerts = [];
   const alert = (regressionClass, message, source = 'aggregate', severity = 'warning') => alerts.push(createAlert({
@@ -9,7 +21,8 @@ export function inspectMoneyFlows(response) {
   const data = response?.data;
   if (!response?.ok || !data || !Array.isArray(data.items)) {
     alert('money-flow-acquisition-failed', 'Money-flow sample could not be acquired; source activity is unknown.');
-    return { status: 'degraded', alerts, coverage: null, sources: {} };
+    return { status: 'degraded', alerts, coverage: null, sources: {},
+      acquisitionFailure: describeAcquisitionFailure(response) };
   }
   if (data.schemaVersion !== 2 || data.coverage?.status !== 'discovery_sample' || data.coverage?.complete !== false || data.summary?.basis !== 'returned_rows_only') {
     alert('money-flow-contract', 'Money-flow sample is missing its financial or coverage contract.');
