@@ -33,7 +33,8 @@ test('MCP proxy pins audit-patched SDK parser and transitive overrides', () => {
     'ip-address': '10.7.5',
     'fast-uri': '3.1.9',
     qs: '6.17.0',
-    'path-to-regexp': '8.4.2'
+    'path-to-regexp': '8.4.2',
+    'cross-spawn': '7.1.2'
   });
 
   const lockedRoot = lockfile.packages[''];
