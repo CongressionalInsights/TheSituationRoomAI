@@ -3680,7 +3680,7 @@ test('documentation watch pins stable provider surfaces without accepting unknow
       'cea87092ea9b4497a96fef6cd20b29ccc6f9864cc4688b90b539ea36bfb216d1'
     ],
     'docs:https://raw.githubusercontent.com/cisagov/kev-data/develop/known_exploited_vulnerabilities_schema.json': 'b29ea416edde504c2aa9d17331dbe2cda47d0a32f0d4d3ed3a42ece786966774',
-    'changelog:https://raw.githubusercontent.com/LibraryOfCongress/api.congress.gov/main/ChangeLog.md': 'ddffe9764b2221891b998ef6213cbda1cd8609b474772391cf3a9f306eb69cb9',
+    'changelog:https://raw.githubusercontent.com/LibraryOfCongress/api.congress.gov/main/ChangeLog.md': '5588d8ac83f9cc7a3859e8451f18e12a95457cdbe57a88b46c3d64c2d4251e67',
     'support:https://raw.githubusercontent.com/LibraryOfCongress/api.congress.gov/main/README.md': 'ccb9cb02c600776548c7e54b7ecfadafe92107ed8a1b500dcf41bfac751df39d',
     'docs:https://services.swpc.noaa.gov/text/scn/fy26-03/solar-wind-speed.json': 'bdba7f8f67fc652f56a323d73ee2d66a1e833b344532b19e8d3bb721f104c74e',
     'docs:https://services.swpc.noaa.gov/text/scn/fy22-kp/10-102_planetary_k_index_1m_sample.json': '3887f823dbf795a7dd4c02c66a3917172b382ee12cba9b241e32212968a4911a'
@@ -5631,9 +5631,9 @@ test('SWPC product invariants preserve warnings for live wire-format failures', 
 });
 
 
-test('Congress date-only changelog acknowledgement is exact and future contract changes still alert', async t => {
+test('Congress additive nomination-sort changelog acknowledgement is exact and future contract changes still alert', async t => {
   const url='https://raw.githubusercontent.com/LibraryOfCongress/api.congress.gov/main/ChangeLog.md';
-  const reviewed='ddffe9764b2221891b998ef6213cbda1cd8609b474772391cf3a9f306eb69cb9';
+  const reviewed='5588d8ac83f9cc7a3859e8451f18e12a95457cdbe57a88b46c3d64c2d4251e67';
   const entries=['congress-api','congress-reports'].map(id=>{
     const entry=resolveMonitoringEntry(typedMonitorFeeds.find(feed=>feed.id===id),typedMonitorOverrides[id]);
     assert.equal(entry.acceptedSurfaceHashes.changelog[url],reviewed);
