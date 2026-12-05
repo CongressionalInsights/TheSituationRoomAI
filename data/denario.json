@@ -1,0 +1,122 @@
+{
+  "kind": "source-highlights",
+  "summary": "Source records for review. 9 records; 0 sources unavailable; 0 using fallback data.",
+  "coverage": [
+    {
+      "sourceId": "bbc-world",
+      "sourceName": "BBC World",
+      "ok": true,
+      "configured": true,
+      "count": 25,
+      "fetchedUrl": "https://feeds.bbci.co.uk/news/world/rss.xml",
+      "proxyUsed": null,
+      "fallbackUsed": false
+    },
+    {
+      "sourceId": "federal-register",
+      "sourceName": "Federal Register",
+      "ok": true,
+      "configured": true,
+      "count": 20,
+      "fetchedUrl": "https://www.federalregister.gov/api/v1/documents?format=json&per_page=20&order=newest",
+      "proxyUsed": null,
+      "fallbackUsed": false
+    },
+    {
+      "sourceId": "eonet-events",
+      "sourceName": "NASA EONET Events",
+      "ok": true,
+      "configured": true,
+      "count": 41,
+      "fetchedUrl": "https://eonet.gsfc.nasa.gov/api/v3/events?days=30&limit=200",
+      "proxyUsed": null,
+      "fallbackUsed": false
+    },
+    {
+      "sourceId": "arxiv-rss-ai",
+      "sourceName": "arXiv RSS (cs.AI)",
+      "ok": true,
+      "configured": true,
+      "count": 0,
+      "fetchedUrl": "https://rss.arxiv.org/rss/cs.AI",
+      "proxyUsed": null,
+      "fallbackUsed": false
+    }
+  ],
+  "warnings": [],
+  "items": [
+    {
+      "title": "US military executes Fort Hood attacker by firing squad",
+      "summary": "The execution, the first carried out by the US military since 1961, had been the subject of a years-long legal battle.",
+      "source": "BBC World",
+      "url": "https://www.bbc.co.uk/news/articles/cv8e0507432jo?at_medium=RSS&at_campaign=rss",
+      "category": "news",
+      "publishedAt": 1796501299000
+    },
+    {
+      "title": "'There's no way to prepare': The Americans who have witnessed firing squad executions",
+      "summary": "The Fort Hood attacker's death by firing squad, scheduled for Saturday, will be the first military firing squad execution since 1945.",
+      "source": "BBC World",
+      "url": "https://www.bbc.co.uk/news/articles/crp3eze24w1po?at_medium=RSS&at_campaign=rss",
+      "category": "news",
+      "publishedAt": 1796460880000
+    },
+    {
+      "title": "Three foreigners among eight killed in militant attack on Pakistan mine",
+      "summary": "Dozens more were held hostage in the attack on the Reko Diq mining project in Balochistan.",
+      "source": "BBC World",
+      "url": "https://www.bbc.co.uk/news/articles/cm782xw1dw56o?at_medium=RSS&at_campaign=rss",
+      "category": "news",
+      "publishedAt": 1796494087000
+    },
+    {
+      "title": "Technical Amendment to List of User Fee Airports: Adding Waterbury-Oxford Airport and Removing Two Airports",
+      "summary": "This document amends U.S. Customs and Border Protection (CBP) regulations by revising the list of user fee airports. This document amends CBP's regulations to reflect the designation of user fee status for the Waterbury-Oxford Airport in Oxford, Connecticut, and the termination of user fee status for the Greater Binghamton Airport in Johnson City, New York, and Ithaca Tompkins Regional Airport in Ithaca, New York.",
+      "source": "Federal Register",
+      "url": "https://www.federalregister.gov/documents/2026/12/07/2026-24804/technical-amendment-to-list-of-user-fee-airports-adding-waterbury-oxford-airport-and-removing-two",
+      "category": "gov",
+      "publishedAt": 1796601600000
+    },
+    {
+      "title": "Cost of Living Adjustment to Royalty Rates for Webcaster Statutory License",
+      "summary": "The Copyright Royalty Judges (\"Judges\") announce cost of living adjustments (\"COLAs\") in the royalty rates that commercial and noncommercial noninteractive webcasters pay for eligible transmissions pursuant to the statutory licenses for the public performance of and for the making of ephemeral reproductions of sound recordings.",
+      "source": "Federal Register",
+      "url": "https://www.federalregister.gov/documents/2026/12/07/2026-24792/cost-of-living-adjustment-to-royalty-rates-for-webcaster-statutory-license",
+      "category": "gov",
+      "publishedAt": 1796601600000
+    },
+    {
+      "title": "Notice of Proposals To Engage in or To Acquire Companies Engaged in Permissible Nonbanking Activities",
+      "summary": "",
+      "source": "Federal Register",
+      "url": "https://www.federalregister.gov/documents/2026/12/07/2026-24791/notice-of-proposals-to-engage-in-or-to-acquire-companies-engaged-in-permissible-nonbanking",
+      "category": "gov",
+      "publishedAt": 1796601600000
+    },
+    {
+      "title": "Iceberg D33A",
+      "summary": "Sea and Lake Ice • Magnitude 136 NM^2",
+      "source": "NASA EONET Events",
+      "url": "https://eonet.gsfc.nasa.gov/api/v3/events/EONET_6423",
+      "category": "disaster",
+      "publishedAt": 1796342400000
+    },
+    {
+      "title": "Iceberg B22F",
+      "summary": "Sea and Lake Ice • Magnitude 98 NM^2",
+      "source": "NASA EONET Events",
+      "url": "https://eonet.gsfc.nasa.gov/api/v3/events/EONET_10212",
+      "category": "disaster",
+      "publishedAt": 1796342400000
+    },
+    {
+      "title": "Tropical Cyclone Xavier",
+      "summary": "Severe Storms • Magnitude 35 kts",
+      "source": "NASA EONET Events",
+      "url": "https://eonet.gsfc.nasa.gov/api/v3/events/EONET_26868",
+      "category": "disaster",
+      "publishedAt": 1796428800000
+    }
+  ],
+  "generatedAt": "2026-12-05T20:13:46.852Z"
+}

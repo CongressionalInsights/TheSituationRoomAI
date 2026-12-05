@@ -1,0 +1,25 @@
+{
+  "generatedAt": "2026-12-05T20:13:28.642Z",
+  "source": "openai",
+  "text": "- **Security:** NBC reports that Fort Hood shooter Nidal Hasan was executed by firing squad, updating an earlier headline that said the execution was planned. An F-16 pilot was rescued near the Strait of Hormuz; gunmen killed five and took foreign hostages at a Pakistani mine.\n\n- **Politics and markets:** Trump defended his foreign policy and named U.N. Ambassador Mike Waltz as the incoming White House press secretary, according to the headlines. Nvidia faces scrutiny over CEO Jensen Huang’s congressional testimony; Bitcoin was reported down 13.8%.\n\n- **Health and climate:** Headlines report widening U.S. measles outbreaks and deaths in Indiana and New York. The World Meteorological Organization says a record-breaking El Niño is expected to continue until at least March 2027.",
+  "briefing": {
+    "policy": "terra-minimum-v1",
+    "requestedModel": "gpt-6.1-terra",
+    "requestedReasoningEffort": "none",
+    "maxOutputTokens": 1024,
+    "attempted": true,
+    "status": "completed",
+    "modelVerified": true,
+    "responseId": "resp_0cfc728769b5ef11006b1470693e1087d29acf582d30927987",
+    "servedModel": "gpt-6.1-terra",
+    "responseStatus": "completed",
+    "servedReasoningEffort": "none",
+    "httpStatus": 200,
+    "reason": null,
+    "usage": {
+      "inputTokens": 1281,
+      "outputTokens": 161,
+      "reasoningTokens": 0
+    }
+  }
+}

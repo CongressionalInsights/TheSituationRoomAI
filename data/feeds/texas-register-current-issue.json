@@ -1,0 +1,12 @@
+{
+  "schema": "tsr-texas-register-search/v1",
+  "sourceUrl": "https://texas-sos.appianportalsgov.com/rules-and-meetings?interface=SEARCH_TEXAS_REGISTER",
+  "sourceSha": "31cef0631b0305142ad9f52dd140eab77ffe0f22",
+  "observedAt": "2026-12-05T20:13:32.686Z",
+  "window": {
+    "start": "2026-11-27",
+    "end": "2026-12-06"
+  },
+  "status": "unavailable",
+  "reason": "search_read_failed"
+}
