@@ -3110,6 +3110,8 @@ test('monitor MCP error payloads redact credentials echoed from endpoint URLs', 
   const result = await callMcpTool(endpoint, 'catalog.sources', {}, 1000, { retry: false });
 
   assert.equal(result.ok, false);
+  assert.equal(result.failureCategory, 'mcp_error');
+  assert.equal(result.status, 200);
   assert.match(result.message, /credential REDACTED/);
   assert.match(result.message, /x-api-key=REDACTED/);
   assert.match(result.message, /region=REDACTED/);

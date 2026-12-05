@@ -456,11 +456,12 @@ export async function callMcpTool(endpoint, name, args = {}, timeoutMs = 30000, 
         parsed = parseMcpText(await readMcpResponseText(response));
       }
       if (!isMatchingMcpResponse(parsed, payload.id)) {
-        lastError = { error: 'invalid_response', message: 'Unable to parse MCP response.' };
+        lastError = { error: 'invalid_response', message: 'Unable to parse MCP response.', status: response.status };
       } else if (parsed.error) {
         const safeMessage = redactEndpointValues(parsed.error.message || 'MCP error.', endpoint);
         lastError = {
           error: parsed.error.message ? safeMessage : 'mcp_error',
+          failureCategory: 'mcp_error',
           message: safeMessage,
           status: response.status
         };
