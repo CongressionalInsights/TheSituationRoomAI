@@ -1011,3 +1011,26 @@ test('aggregate money-flow failure keeps safe details and makes one sample call'
     assert.doesNotMatch(JSON.stringify(report), /secret fixture/);
   }
 });
+
+
+test('money-flow audit preserves malformed HTTP and JSON-RPC failure details through the monitor client', async t => {
+  const endpoint = 'https://fixture.invalid/mcp?token=fixture-secret';
+  for (const [status, category] of [[503, 'invalid_response'], [200, 'mcp_error']]) {
+    const fetch = t.mock.method(globalThis, 'fetch', async (url, options) => {
+      assert.equal(url, endpoint);
+      if (status === 503) return new Response('<html>fixture-secret</html>', { status });
+      const { id } = JSON.parse(options.body);
+      return json({ jsonrpc: '2.0', id, error: { code: -32000, message: 'Rejected fixture-secret' } });
+    });
+    try {
+      const report = await auditMoneyFlows({ mcp: endpoint });
+      assert.equal(fetch.mock.callCount(), 1);
+      assert.deepEqual(report.acquisitionFailure, { category, httpStatus: status });
+      assert.equal(report.coverage, null);
+      assert.deepEqual(report.sources, {});
+      assert.doesNotMatch(JSON.stringify(report), /fixture-secret|fixture\.invalid/);
+    } finally {
+      fetch.mock.restore();
+    }
+  }
+});

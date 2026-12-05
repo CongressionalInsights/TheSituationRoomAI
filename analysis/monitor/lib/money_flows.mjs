@@ -6,7 +6,7 @@ const TRANSPORT_FAILURES = new Set(['timeout', 'network_error', 'response_too_la
 function describeAcquisitionFailure(response) {
   const status = response?.status;
   const httpStatus = Number.isInteger(status) && status >= 100 && status <= 599 ? status : null;
-  const error = response?.error;
+  const error = response?.failureCategory === 'mcp_error' ? 'mcp_error' : response?.error;
   const category = TRANSPORT_FAILURES.has(error) ? error
     : httpStatus >= 400 ? 'http_error'
     : response?.ok ? 'invalid_response' : 'unknown';
