@@ -1,3 +1,4 @@
+import { GIBS_LAYERS, getGibsLayer, getGibsDateBounds, getGibsDefaultDate, storedGibsDate, findRecentGibsDate } from './modules/gibs-imagery.js';
 import { gdacsMachineMime, parseGdacsMachineBody } from './modules/gdacs-machine.js';
 import { apiFetch, apiJson, getAssetUrl, isStaticMode, getOpenAiProxy, getOpenSkyProxy, getAcledProxy, getMcpProxy } from './services/api.js';
 import { createFocusController } from './modules/focus.js';
@@ -102,7 +103,8 @@ const DEFAULT_SETTINGS = {
   mapRasterOverlays: DEFAULT_MAP_RASTER_OVERLAYS,
   mapImageryDate: '',
   mapSarDate: '',
-  lastImageryDate: '',
+  mapImageryDateLayer: '',
+  lastImageryDates: {},
   lastSarDate: '',
   mapOverlayOpacity: DEFAULT_MAP_OVERLAY_OPACITY,
   lidarPointLimits: DEFAULT_LIDAR_POINT_LIMITS,
@@ -148,9 +150,9 @@ function normalizeSettings(parsed = {}) {
   if (!merged.mapSarDate) {
     merged.mapSarDate = '';
   }
-  if (!merged.lastImageryDate) {
-    merged.lastImageryDate = '';
-  }
+  merged.lastImageryDates = { ...defaults.lastImageryDates, ...(parsed.lastImageryDates || {}) };
+  // The former unscoped cache may contain a retired sensor’s date.
+  delete merged.lastImageryDate;
   if (!merged.lastSarDate) {
     merged.lastSarDate = '';
   }
@@ -261,7 +263,7 @@ const state = {
   sarDate: null,
   imageryDateManual: false,
   sarDateManual: false,
-  imageryResolveInFlight: false,
+  imageryResolveRequest: null,
   sarResolveInFlight: false,
   sarCapabilitiesChecked: false,
   sarCapabilitiesDate: null,
@@ -1189,45 +1191,6 @@ const DATA_ATTRIBUTIONS = [
     notes: 'Bitcoin mempool and fee data.'
   }
 ];
-
-const GIBS_LAYERS = {
-  'gibs-viirs': {
-    id: 'VIIRS_SNPP_CorrectedReflectance_TrueColor',
-    label: 'NASA VIIRS True Color',
-    format: 'jpg',
-    maxZoom: 9,
-    matrixSet: 'GoogleMapsCompatible_Level9'
-  },
-  'gibs-modis-terra': {
-    id: 'MODIS_Terra_CorrectedReflectance_TrueColor',
-    label: 'MODIS Terra True Color',
-    format: 'jpg',
-    maxZoom: 9,
-    matrixSet: 'GoogleMapsCompatible_Level9'
-  },
-  'gibs-modis-aqua': {
-    id: 'MODIS_Aqua_CorrectedReflectance_TrueColor',
-    label: 'MODIS Aqua True Color',
-    format: 'jpg',
-    maxZoom: 9,
-    matrixSet: 'GoogleMapsCompatible_Level9'
-  },
-  'gibs-nightlights': {
-    id: 'VIIRS_Black_Marble',
-    label: 'VIIRS Black Marble',
-    format: 'png',
-    maxZoom: 8,
-    matrixSet: 'GoogleMapsCompatible_Level8',
-    defaultDate: '2016-01-01'
-  },
-  'gibs-daynight': {
-    id: 'VIIRS_SNPP_DayNightBand_At_Sensor_Radiance',
-    label: 'VIIRS Day/Night Band',
-    format: 'png',
-    maxZoom: 8,
-    matrixSet: 'GoogleMapsCompatible_Level8'
-  }
-};
 
 const GIBS_OVERLAYS = {
   aerosol: {
@@ -3012,9 +2975,10 @@ function updateMapDateUI() {
   const sarDate = state.settings.mapSarDate || state.sarDate;
   const maxDate = getRecentIsoDate(0);
   const minDate = '2014-10-01';
+  const imageryBounds = getGibsDateBounds(getGibsLayer(state.settings.mapBasemap), maxDate);
   if (elements.imageryDateInput && imageryDate) {
-    elements.imageryDateInput.min = minDate;
-    elements.imageryDateInput.max = maxDate;
+    elements.imageryDateInput.min = imageryBounds.min;
+    elements.imageryDateInput.max = imageryBounds.max;
     elements.imageryDateInput.value = imageryDate;
   }
   if (elements.sarDateInput && sarDate) {
@@ -3023,8 +2987,8 @@ function updateMapDateUI() {
     elements.sarDateInput.value = sarDate;
   }
   if (elements.imageryDatePanel && imageryDate) {
-    elements.imageryDatePanel.min = minDate;
-    elements.imageryDatePanel.max = maxDate;
+    elements.imageryDatePanel.min = imageryBounds.min;
+    elements.imageryDatePanel.max = imageryBounds.max;
     elements.imageryDatePanel.value = imageryDate;
   }
   if (elements.sarDatePanel && sarDate) {
@@ -12224,47 +12188,38 @@ function shiftIsoDate(base, offsetDays) {
   return date.toISOString().slice(0, 10);
 }
 
-function getDefaultImageryDate(layerKey) {
-  const layer = GIBS_LAYERS[layerKey] || null;
-  if (layer?.defaultDate) return layer.defaultDate;
-  return getRecentIsoDate(1);
-}
-
 async function resolveLatestImageryDate() {
-  if (state.imageryResolveInFlight || state.imageryDateManual) return;
-  state.imageryResolveInFlight = true;
+  if (state.imageryResolveRequest || state.imageryDateManual) return;
+  const layer = getGibsLayer(state.settings.mapBasemap);
+  if (layer.archiveEnd || layer.defaultDate) {
+    updateImageryDate(getGibsDefaultDate(layer, getRecentIsoDate(1)));
+    return;
+  }
+
+  const request = {};
+  state.imageryResolveRequest = request;
   setOverlayStatus('imagery', 'loading', 'checking tiles');
   try {
-    const activeKey = state.settings.mapBasemap?.startsWith('gibs') ? state.settings.mapBasemap : 'gibs-viirs';
-    const layer = GIBS_LAYERS[activeKey] || GIBS_LAYERS['gibs-viirs'];
-    if (layer?.defaultDate) {
-      updateImageryDate(layer.defaultDate);
+    const candidate = await findRecentGibsDate(getRecentIsoDate(1), (date) => {
+      const url = sampleTileUrl(buildGibsTileUrl(layer.id, date, layer.format, layer.matrixSet));
+      return checkTileAvailable(url);
+    }, () => state.imageryResolveRequest === request);
+    if (state.imageryResolveRequest !== request) return;
+    if (candidate) {
+      state.settings.lastImageryDates[layer.id] = candidate;
+      updateImageryDate(candidate);
       return;
     }
-    const base = getRecentIsoDate(1);
-    let found = false;
-    for (let i = 0; i < 8; i += 1) {
-      const candidate = shiftIsoDate(base, -i);
-      const url = sampleTileUrl(buildGibsTileUrl(layer.id, candidate, layer.format, layer.matrixSet));
-      // eslint-disable-next-line no-await-in-loop
-      const ok = await checkTileAvailable(url);
-      if (ok) {
-        updateImageryDate(candidate);
-        found = true;
-        return;
-      }
-    }
-    if (!found) {
-      const fallback = state.settings.lastImageryDate;
-      if (fallback) {
-        updateImageryDate(fallback);
-        setOverlayStatus('imagery', 'ready', 'using last known');
-      } else {
-        setOverlayStatus('imagery', 'unavailable', 'try Latest');
-      }
+
+    const fallback = storedGibsDate(layer, layer.id, state.settings.lastImageryDates[layer.id], getRecentIsoDate(0));
+    if (fallback) {
+      updateImageryDate(fallback);
+      setOverlayStatus('imagery', 'ready', 'using last known');
+    } else {
+      setOverlayStatus('imagery', 'unavailable', 'try Latest');
     }
   } finally {
-    state.imageryResolveInFlight = false;
+    if (state.imageryResolveRequest === request) state.imageryResolveRequest = null;
   }
 }
 
@@ -12309,17 +12264,20 @@ async function resolveLatestSarDate() {
 }
 
 function updateImageryDate(date) {
-  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+  const basemap = state.settings.mapBasemap;
+  const config = getGibsLayer(basemap);
+  if (!storedGibsDate(config, config.id, date, getRecentIsoDate(0))) {
+    updateMapDateUI();
+    return;
+  }
   state.imageryDate = date;
   state.settings.mapImageryDate = date;
-  state.settings.lastImageryDate = date;
-  Object.entries(state.mapBaseLayers || {}).forEach(([key, layer]) => {
-    if (!key.startsWith('gibs')) return;
-    const layerConfig = GIBS_LAYERS[key];
-    if (!layerConfig) return;
-    layer.setUrl(buildGibsTileUrl(layerConfig.id, date, layerConfig.format, layerConfig.matrixSet));
+  state.settings.mapImageryDateLayer = config.id;
+  if (GIBS_LAYERS[basemap] && state.mapBaseLayers?.[basemap]) {
+    const layer = state.mapBaseLayers[basemap];
+    layer.setUrl(buildGibsTileUrl(config.id, date, config.format, config.matrixSet));
     layer.redraw();
-  });
+  }
   Object.entries(state.mapOverlayLayers || {}).forEach(([key, layer]) => {
     if (!key.startsWith('gibs-overlay')) return;
     const overlayKey = key.replace('gibs-overlay-', '');
@@ -12330,7 +12288,7 @@ function updateImageryDate(date) {
   });
   updateMapDateUI();
   saveSettings();
-  setOverlayStatus('imagery', 'ready', `date ${date}`);
+  setOverlayStatus('imagery', 'ready', `${config.archiveEnd ? 'archive' : 'date'} ${date}`);
 }
 
 function updateSarDate(date) {
@@ -12410,6 +12368,8 @@ function resetImagerySettings() {
     maxTilesMobile: 8
   };
   state.settings.mapImageryDate = '';
+  state.settings.mapImageryDateLayer = '';
+  state.imageryResolveRequest = null;
   state.settings.mapSarDate = '';
   state.imageryDateManual = false;
   state.sarDateManual = false;
@@ -12430,8 +12390,15 @@ function applyMapBasemap(basemap, { skipSave = false } = {}) {
     state.map.removeLayer(state.activeBaseLayer);
   }
   state.activeBaseLayer = target;
-  target.addTo(state.map);
+  const previous = state.settings.mapBasemap;
   state.settings.mapBasemap = resolved;
+  if (previous !== resolved) {
+    state.imageryResolveRequest = null;
+    state.imageryDateManual = false;
+    const config = getGibsLayer(resolved);
+    updateImageryDate(getGibsDefaultDate(config, getRecentIsoDate(1)));
+  }
+  target.addTo(state.map);
   if (target.options?.maxZoom) {
     state.map.setMaxZoom(target.options.maxZoom);
   } else {
@@ -12442,9 +12409,9 @@ function applyMapBasemap(basemap, { skipSave = false } = {}) {
     updateMapLegendUI();
   }
   if (basemap.startsWith('gibs')) {
-    const layer = GIBS_LAYERS[resolved];
-    if (layer?.defaultDate && !state.imageryDateManual) {
-      updateImageryDate(layer.defaultDate);
+    const config = getGibsLayer(resolved);
+    if (config.archiveEnd || config.defaultDate) {
+      setOverlayStatus('imagery', 'ready', `${config.archiveEnd ? 'archive' : 'date'} ${state.imageryDate}`);
     } else {
       resolveLatestImageryDate();
     }
@@ -12494,12 +12461,15 @@ function initMap() {
     elements.mapLegend.addEventListener('touchmove', stopLegendScroll, { passive: true });
   }
 
-  const defaultDate = getDefaultImageryDate(state.settings.mapBasemap || 'gibs-viirs');
-  const gibsDate = state.settings.mapImageryDate || defaultDate;
-  const sarDate = state.settings.mapSarDate || defaultDate;
+  const config = getGibsLayer(state.settings.mapBasemap);
+  const yesterday = getRecentIsoDate(1);
+  const gibsDate = storedGibsDate(config, state.settings.mapImageryDateLayer, state.settings.mapImageryDate, getRecentIsoDate(0))
+    || getGibsDefaultDate(config, yesterday);
+  const sarDate = state.settings.mapSarDate || yesterday;
   state.imageryDate = gibsDate;
   state.sarDate = sarDate;
   state.settings.mapImageryDate = gibsDate;
+  state.settings.mapImageryDateLayer = config.id;
   state.settings.mapSarDate = sarDate;
 
   state.mapBaseLayers = {
@@ -12511,31 +12481,19 @@ function initMap() {
       maxZoom: 18,
       attribution: '&copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community'
     }),
-    'gibs-viirs': window.L.tileLayer(buildGibsTileUrl(GIBS_LAYERS['gibs-viirs'].id, gibsDate, GIBS_LAYERS['gibs-viirs'].format, GIBS_LAYERS['gibs-viirs'].matrixSet), {
-      maxZoom: GIBS_LAYERS['gibs-viirs'].maxZoom,
-      crossOrigin: 'anonymous',
-      attribution: 'NASA GIBS (VIIRS True Color)'
-    }),
-    'gibs-modis-terra': window.L.tileLayer(buildGibsTileUrl(GIBS_LAYERS['gibs-modis-terra'].id, gibsDate, GIBS_LAYERS['gibs-modis-terra'].format, GIBS_LAYERS['gibs-modis-terra'].matrixSet), {
-      maxZoom: GIBS_LAYERS['gibs-modis-terra'].maxZoom,
-      crossOrigin: 'anonymous',
-      attribution: 'NASA GIBS (MODIS Terra True Color)'
-    }),
-    'gibs-modis-aqua': window.L.tileLayer(buildGibsTileUrl(GIBS_LAYERS['gibs-modis-aqua'].id, gibsDate, GIBS_LAYERS['gibs-modis-aqua'].format, GIBS_LAYERS['gibs-modis-aqua'].matrixSet), {
-      maxZoom: GIBS_LAYERS['gibs-modis-aqua'].maxZoom,
-      crossOrigin: 'anonymous',
-      attribution: 'NASA GIBS (MODIS Aqua True Color)'
-    }),
-    'gibs-nightlights': window.L.tileLayer(buildGibsTileUrl(GIBS_LAYERS['gibs-nightlights'].id, gibsDate, GIBS_LAYERS['gibs-nightlights'].format, GIBS_LAYERS['gibs-nightlights'].matrixSet), {
-      maxZoom: GIBS_LAYERS['gibs-nightlights'].maxZoom,
-      crossOrigin: 'anonymous',
-      attribution: 'NASA GIBS (VIIRS Black Marble)'
-    }),
-    'gibs-daynight': window.L.tileLayer(buildGibsTileUrl(GIBS_LAYERS['gibs-daynight'].id, gibsDate, GIBS_LAYERS['gibs-daynight'].format, GIBS_LAYERS['gibs-daynight'].matrixSet), {
-      maxZoom: GIBS_LAYERS['gibs-daynight'].maxZoom,
-      crossOrigin: 'anonymous',
-      attribution: 'NASA GIBS (VIIRS Day/Night Band)'
-    })
+    ...Object.fromEntries(Object.entries(GIBS_LAYERS).map(([key, layer]) => [
+      key,
+      window.L.tileLayer(buildGibsTileUrl(
+        layer.id,
+        layer.id === config.id ? gibsDate : getGibsDefaultDate(layer, yesterday),
+        layer.format,
+        layer.matrixSet
+      ), {
+        maxZoom: layer.maxZoom,
+        crossOrigin: 'anonymous',
+        attribution: `NASA GIBS (${layer.label})`
+      })
+    ]))
   };
 
   state.mapOverlayLayers = {
@@ -13736,6 +13694,7 @@ function initEvents() {
   if (elements.imageryDateInput) {
     elements.imageryDateInput.addEventListener('change', (event) => {
       state.imageryDateManual = true;
+      state.imageryResolveRequest = null;
       updateImageryDate(event.target.value);
     });
   }
@@ -13750,6 +13709,7 @@ function initEvents() {
   if (elements.imageryDatePanel) {
     elements.imageryDatePanel.addEventListener('change', (event) => {
       state.imageryDateManual = true;
+      state.imageryResolveRequest = null;
       updateImageryDate(event.target.value);
     });
   }

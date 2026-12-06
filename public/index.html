@@ -573,11 +573,13 @@
               <div class="legend-group-title">Basemap</div>
               <label class="legend-item legend-radio"><input id="legendBasemapOsm" name="legendBasemap" type="radio" data-basemap="osm" checked /> OpenStreetMap</label>
               <label class="legend-item legend-radio"><input id="legendBasemapEsri" name="legendBasemap" type="radio" data-basemap="esri" /> Esri Satellite</label>
-              <label class="legend-item legend-radio"><input id="legendBasemapGibsViirs" name="legendBasemap" type="radio" data-basemap="gibs-viirs" /> NASA VIIRS True Color <span class="legend-note">daily</span></label>
-              <label class="legend-item legend-radio"><input id="legendBasemapGibsTerra" name="legendBasemap" type="radio" data-basemap="gibs-modis-terra" /> NASA MODIS Terra <span class="legend-note">daily</span></label>
+              <label class="legend-item legend-radio"><input id="legendBasemapGibsViirs" name="legendBasemap" type="radio" data-basemap="gibs-viirs" /> NOAA-20 VIIRS True Color <span class="legend-note">daily</span></label>
+              <label class="legend-item legend-radio"><input id="legendBasemapGibsTerra" name="legendBasemap" type="radio" data-basemap="gibs-modis-terra" /> MODIS Terra <span class="legend-note">archive through Dec 1, 2026</span></label>
               <label class="legend-item legend-radio"><input id="legendBasemapGibsAqua" name="legendBasemap" type="radio" data-basemap="gibs-modis-aqua" /> NASA MODIS Aqua <span class="legend-note">daily</span></label>
               <label class="legend-item legend-radio"><input id="legendBasemapGibsNight" name="legendBasemap" type="radio" data-basemap="gibs-nightlights" /> Night Lights <span class="legend-note">Black Marble</span></label>
-              <label class="legend-item legend-radio"><input id="legendBasemapGibsDnb" name="legendBasemap" type="radio" data-basemap="gibs-daynight" /> Day/Night Band</label>
+              <label class="legend-item legend-radio"><input id="legendBasemapGibsDnb" name="legendBasemap" type="radio" data-basemap="gibs-daynight" /> NOAA-20 Day/Night Band <span class="legend-note">daily</span></label>
+              <label class="legend-item legend-radio"><input id="legendBasemapGibsViirsSnppArchive" name="legendBasemap" type="radio" data-basemap="gibs-viirs-snpp-archive" /> Suomi NPP True Color <span class="legend-note">archive through Nov 2, 2026</span></label>
+              <label class="legend-item legend-radio"><input id="legendBasemapGibsDnbSnppArchive" name="legendBasemap" type="radio" data-basemap="gibs-daynight-snpp-archive" /> Suomi NPP Day/Night Band <span class="legend-note">archive through Nov 2, 2026</span></label>
               <label class="legend-item legend-date">
                 <span>Imagery date</span>
                 <input id="imageryDateInput" name="imageryDateInput" type="date" />
@@ -802,11 +804,13 @@
                 <div class="chip-group">
                   <button class="chip imagery-basemap" data-imagery-basemap="osm">OSM</button>
                   <button class="chip imagery-basemap" data-imagery-basemap="esri">Esri Satellite</button>
-                  <button class="chip imagery-basemap" data-imagery-basemap="gibs-viirs">NASA VIIRS</button>
-                  <button class="chip imagery-basemap" data-imagery-basemap="gibs-modis-terra">MODIS Terra</button>
+                  <button class="chip imagery-basemap" data-imagery-basemap="gibs-viirs">NOAA-20 VIIRS</button>
+                  <button class="chip imagery-basemap" data-imagery-basemap="gibs-modis-terra">MODIS Terra archive (through Dec 1, 2026)</button>
                   <button class="chip imagery-basemap" data-imagery-basemap="gibs-modis-aqua">MODIS Aqua</button>
                   <button class="chip imagery-basemap" data-imagery-basemap="gibs-nightlights">Night Lights</button>
-                  <button class="chip imagery-basemap" data-imagery-basemap="gibs-daynight">Day/Night Band</button>
+                  <button class="chip imagery-basemap" data-imagery-basemap="gibs-daynight">NOAA-20 Day/Night Band</button>
+                  <button class="chip imagery-basemap" data-imagery-basemap="gibs-viirs-snpp-archive">Suomi NPP true-color archive (through Nov 2, 2026)</button>
+                  <button class="chip imagery-basemap" data-imagery-basemap="gibs-daynight-snpp-archive">Suomi NPP night archive (through Nov 2, 2026)</button>
                 </div>
               </div>
               <div class="imagery-group">
