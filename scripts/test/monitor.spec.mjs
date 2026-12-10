@@ -219,8 +219,8 @@ test('CPI publication cadence retains transport, fallback and typed integrity fa
 });
 
 test('CPI publication cadence is explicitly unknown outside a complete bounded official calendar or with malformed policy', async (t) => {
-  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-11T12:00:00Z') });
-  const exhausted = await auditCpiCadence(t, cpiPeriodFixture('2026-M11'));
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-12-11T12:00:00Z') });
+  const exhausted = await auditCpiCadence(t, cpiPeriodFixture('2027-M11'));
   assert.equal(exhausted.publication.status, 'unknown-schedule');
   assert.ok(exhausted.alerts.some((item) => item.regressionClass === 'cpi-publication-schedule-unknown'));
   t.mock.timers.setTime(Date.parse('2025-12-01T12:00:00Z'));
@@ -237,6 +237,10 @@ test('CPI publication cadence handles year rollover and Eastern daylight changes
   assert.equal((await auditCpiCadence(t, cpiPeriodFixture('2025-M11'))).publication.expectedPeriod, '2025-M11');
   t.mock.timers.setTime(Date.parse('2026-01-13T13:30:00Z'));
   assert.equal((await auditCpiCadence(t, cpiPeriodFixture('2025-M12'))).publication.expectedPeriod, '2025-M12');
+  t.mock.timers.setTime(Date.parse('2027-01-13T13:29:59Z'));
+  assert.equal((await auditCpiCadence(t, cpiPeriodFixture('2026-M11'))).publication.expectedPeriod, '2026-M11');
+  t.mock.timers.setTime(Date.parse('2027-01-13T13:30:00Z'));
+  assert.equal((await auditCpiCadence(t, cpiPeriodFixture('2026-M12'))).publication.expectedPeriod, '2026-M12');
   t.mock.timers.setTime(Date.parse('2026-03-11T12:30:00Z'));
   assert.equal((await auditCpiCadence(t, cpiPeriodFixture('2026-M02'))).publication.status, 'current');
   t.mock.timers.setTime(Date.parse('2026-11-10T13:29:59Z'));
