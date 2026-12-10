@@ -27,12 +27,12 @@ test('MCP proxy pins audit-patched SDK parser and transitive overrides', () => {
   });
 
   assert.deepEqual(manifest.overrides, {
-    '@hono/node-server': '2.1.6',
-    hono: '4.13.16',
-    'express-rate-limit': '8.7.1',
-    'ip-address': '10.7.5',
+    '@hono/node-server': '2.1.11',
+    hono: '4.13.24',
+    'express-rate-limit': '8.7.5',
+    'ip-address': '10.7.7',
     'fast-uri': '3.1.9',
-    qs: '6.17.0',
+    qs: '6.17.1',
     'path-to-regexp': '8.4.2',
     'cross-spawn': '7.1.2'
   });
