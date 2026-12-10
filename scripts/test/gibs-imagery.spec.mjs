@@ -57,6 +57,20 @@ test('cached dates cannot cross from an archive, old setting, or other instrumen
   assert.equal(storedGibsDate(live, live.id, '2026-12-08', today), '2026-12-08');
 });
 
+test('the latest imagery lookup stops after eight consecutive unavailable dates', async () => {
+  const dates = [];
+  const date = await findRecentGibsDate('2026-12-04', async day => {
+    dates.push(day);
+    return day === '2026-11-26';
+  }, () => true);
+
+  assert.equal(date, '');
+  assert.deepEqual(dates, [
+    '2026-12-04', '2026-12-03', '2026-12-02', '2026-12-01',
+    '2026-11-30', '2026-11-29', '2026-11-28', '2026-11-27'
+  ]);
+});
+
 test('an async tile response cannot apply after a basemap or manual date change', async () => {
   let current = true;
   let finish;
