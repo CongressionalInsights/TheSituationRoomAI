@@ -1,0 +1,146 @@
+{
+  "kind": "source-highlights",
+  "summary": "Source records for review. 12 records; 0 sources unavailable; 0 using fallback data.",
+  "coverage": [
+    {
+      "sourceId": "bbc-world",
+      "sourceName": "BBC World",
+      "ok": true,
+      "configured": true,
+      "count": 29,
+      "fetchedUrl": "https://feeds.bbci.co.uk/news/world/rss.xml",
+      "proxyUsed": null,
+      "fallbackUsed": false
+    },
+    {
+      "sourceId": "federal-register",
+      "sourceName": "Federal Register",
+      "ok": true,
+      "configured": true,
+      "count": 20,
+      "fetchedUrl": "https://www.federalregister.gov/api/v1/documents?format=json&per_page=20&order=newest",
+      "proxyUsed": null,
+      "fallbackUsed": false
+    },
+    {
+      "sourceId": "eonet-events",
+      "sourceName": "NASA EONET Events",
+      "ok": true,
+      "configured": true,
+      "count": 42,
+      "fetchedUrl": "https://eonet.gsfc.nasa.gov/api/v3/events?days=30&limit=200",
+      "proxyUsed": null,
+      "fallbackUsed": false
+    },
+    {
+      "sourceId": "arxiv-rss-ai",
+      "sourceName": "arXiv RSS (cs.AI)",
+      "ok": true,
+      "configured": true,
+      "count": 403,
+      "fetchedUrl": "https://rss.arxiv.org/rss/cs.AI",
+      "proxyUsed": null,
+      "fallbackUsed": false
+    }
+  ],
+  "warnings": [],
+  "items": [
+    {
+      "title": "'It's a catastrophe': Moment blast rips through Serbia explosives factory",
+      "summary": "A number of people are dead and hundreds injured, local officials say.",
+      "source": "BBC World",
+      "url": "https://www.bbc.co.uk/news/videos/c9772gv4elk3o?at_medium=RSS&at_campaign=rss",
+      "category": "news",
+      "publishedAt": 1797075193000
+    },
+    {
+      "title": "Serbia explosion survivors describe waking to screams and blasts rocking homes",
+      "summary": "The country's Seismological Survey says it recorded more than 10 detonations within a 15-minute time span in the area.",
+      "source": "BBC World",
+      "url": "https://www.bbc.co.uk/news/articles/crjeqjz25z27o?at_medium=RSS&at_campaign=rss",
+      "category": "news",
+      "publishedAt": 1797098670000
+    },
+    {
+      "title": "Belgium's prime minister resigns after failed budget negotiations",
+      "summary": "Bart De Wever quits after months of failed negotiations over the country's budget.",
+      "source": "BBC World",
+      "url": "https://www.bbc.co.uk/news/articles/c9772g3v4ng6o?at_medium=RSS&at_campaign=rss",
+      "category": "news",
+      "publishedAt": 1797095724000
+    },
+    {
+      "title": "Providing an Order of Succession Within the Department of Justice",
+      "summary": "",
+      "source": "Federal Register",
+      "url": "https://www.federalregister.gov/documents/2026/12/14/2026-25444/providing-an-order-of-succession-within-the-department-of-justice",
+      "category": "gov",
+      "publishedAt": 1797206400000
+    },
+    {
+      "title": "Sunshine Act Meetings",
+      "summary": "",
+      "source": "Federal Register",
+      "url": "https://www.federalregister.gov/documents/2026/12/14/2026-25405/sunshine-act-meetings",
+      "category": "gov",
+      "publishedAt": 1797206400000
+    },
+    {
+      "title": "Sunshine Act Meeting Notice",
+      "summary": "Please take notice that the Federal Trade Commission (\"Commission\") has scheduled a meeting, which will be closed to the public, for the consideration of law enforcement matters.",
+      "source": "Federal Register",
+      "url": "https://www.federalregister.gov/documents/2026/12/14/2026-25402/sunshine-act-meeting-notice",
+      "category": "gov",
+      "publishedAt": 1797206400000
+    },
+    {
+      "title": "Iceberg B52",
+      "summary": "Sea and Lake Ice • Magnitude 70 NM^2",
+      "source": "NASA EONET Events",
+      "url": "https://eonet.gsfc.nasa.gov/api/v3/events/EONET_25268",
+      "category": "disaster",
+      "publishedAt": 1796947200000
+    },
+    {
+      "title": "Prescribed Fire SL RX - CEDAR SMACKOUT, Pend Oreille, Washington",
+      "summary": "Wildfires • Magnitude 1088 acres",
+      "source": "NASA EONET Events",
+      "url": "https://eonet.gsfc.nasa.gov/api/v3/events/EONET_27005",
+      "category": "disaster",
+      "publishedAt": 1796733480000
+    },
+    {
+      "title": "Tropical Cyclone Kaani",
+      "summary": "Severe Storms • Magnitude 25 kts",
+      "source": "NASA EONET Events",
+      "url": "https://eonet.gsfc.nasa.gov/api/v3/events/EONET_26968",
+      "category": "disaster",
+      "publishedAt": 1796968800000
+    },
+    {
+      "title": "Are Evaluation Outcomes Artifacts of Design Choices? Lessons from Audit Studies of Generative AI Resume Screening",
+      "summary": "arXiv:2612.15599v1 Announce Type: new Abstract: Generative AI supports a remarkable diversity of tasks, variation in how those tasks are formulated, and a wide range of input types. This same flexibility also creates many researcher degrees of freedom in the design of evaluations, where even seemingly minor design differences can substantially affect findings. We demonstrate this phenomenon through an analysis of 40 papers on gender and racial bias in generative AI resume screening. Although ...",
+      "source": "arXiv RSS (cs.AI)",
+      "url": "https://arxiv.org/abs/2612.15599",
+      "category": "research",
+      "publishedAt": 1797051600000
+    },
+    {
+      "title": "ChEBI2Logic: Natural Language to Logic Translation for Chemical Classification",
+      "summary": "arXiv:2612.15625v1 Announce Type: new Abstract: Chemical ontologies such as the Chemical Entities of Biological Interest (ChEBI) provide structured taxonomies for organizing chemical knowledge, but manually extending these taxonomies to new molecules remains a scalability challenge. We propose ChEBI2Logic, a pipeline for automatically translating natural language definitions of chemical classes in ChEBI into formal logic for rule-based and explainable chemical classification. ChEBI2Logic uses...",
+      "source": "arXiv RSS (cs.AI)",
+      "url": "https://arxiv.org/abs/2612.15625",
+      "category": "research",
+      "publishedAt": 1797051600000
+    },
+    {
+      "title": "Qwen-SVG: Unified Vision-Language-Audio Generation via Pure Code Representation",
+      "summary": "arXiv:2612.15631v1 Announce Type: new Abstract: Language conveys meaning through characters, images and videos capture appearance and motion in pixels, and audio records sound as a waveform. Of these representations, only language has explicit semantics at the level of words and phrases. Multimodal models typically compress visual and acoustic signals into latent representations and then learn to align them with language. To bridge this semantic gap in different representations, we propose ex...",
+      "source": "arXiv RSS (cs.AI)",
+      "url": "https://arxiv.org/abs/2612.15631",
+      "category": "research",
+      "publishedAt": 1797051600000
+    }
+  ],
+  "generatedAt": "2026-12-12T18:12:08.121Z"
+}

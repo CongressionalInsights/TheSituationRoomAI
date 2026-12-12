@@ -1,0 +1,25 @@
+{
+  "generatedAt": "2026-12-12T18:11:44.673Z",
+  "source": "openai",
+  "text": "- **Security:** Police say a Milwaukee mosque shooting was targeted and the suspect was killed. In Ukraine, a reported attack on public transport in Zaporizhzhia killed 20. Reuters reports 10 killed in Israeli strikes in Gaza.\n\n- **U.S. affairs:** Debate continues over government funding and expanded use of political appointees. Vigils are planned nationwide over the fatal NYC subway beating of Jacky Liang.\n\n- **Health and disruption:** The CDC reports U.S. measles cases have surpassed 7,000 across 45 states; pediatricians recommend earlier vaccination for more infants. A cyber incident has locked some customers out of Principal retirement accounts.",
+  "briefing": {
+    "policy": "terra-minimum-v1",
+    "requestedModel": "gpt-6.1-terra",
+    "requestedReasoningEffort": "none",
+    "maxOutputTokens": 1024,
+    "attempted": true,
+    "status": "completed",
+    "modelVerified": true,
+    "responseId": "resp_08f5446428e8eb03006b1d8e61240c87d28b899c766d4e191f",
+    "servedModel": "gpt-6.1-terra",
+    "responseStatus": "completed",
+    "servedReasoningEffort": "none",
+    "httpStatus": 200,
+    "reason": null,
+    "usage": {
+      "inputTokens": 1348,
+      "outputTokens": 137,
+      "reasoningTokens": 0
+    }
+  }
+}

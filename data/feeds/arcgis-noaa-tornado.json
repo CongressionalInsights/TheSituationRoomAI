@@ -1,0 +1,7 @@
+{
+  "id": "arcgis-noaa-tornado",
+  "fetchedAt": 1797099088124,
+  "contentType": "application/json; charset=utf-8",
+  "body": "{\"error\":{\"code\":400,\"message\":\"\",\"details\":[\"Unable to perform query. Please check your parameters.\"]}}",
+  "httpStatus": 200
+}
