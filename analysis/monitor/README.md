@@ -115,8 +115,9 @@ alerts retain their existing classifications and severity.
 The checked calendar is bounded: a check requires both a most recent due row
 and a following future row. Before/after that coverage, or with malformed or
 gapped rows, publication freshness is explicitly unknown and warning-visible.
-The current projection ends at November 2026's December 10 release; refresh
-official schedule evidence before that boundary. BLS may revise scheduled
+The checked calendar ends at the final release listed in
+`data/feed-monitoring.json`. Refresh official schedule evidence before that
+boundary. BLS may revise scheduled
 dates, so reconcile calendar changes rather than claiming this snapshot is
 permanent. The existing `4320`-minute threshold remains unchanged for legacy
 non-cadence and static-lag comparisons, not CPI publication lateness.
