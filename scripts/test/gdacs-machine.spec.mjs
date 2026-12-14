@@ -70,6 +70,34 @@ test('GDACS actual API schema stays update-only, bounded, attributed and safe to
   assert.equal(massive, null);
 });
 
+test('GDACS keeps all 100 events when one provider timestamp gains fractional seconds', () => {
+  const batch = structuredClone(synthetic);
+  const example = batch.features[0];
+  batch.features = Array.from({ length: 100 }, (_, index) => {
+    const feature = structuredClone(example);
+    const id = index + 1;
+    feature.properties.eventid = id;
+    feature.properties.url.report = `https://www.gdacs.org/report.aspx?eventtype=EQ&eventid=${id}&episodeid=456`;
+    return feature;
+  });
+  const time = batch.features[0].properties;
+  time.datemodified += '.1234567';
+  time.fromdate += '.1';
+  time.todate += '.12';
+  const result = normalizeGdacsMachine(batch, now);
+  assert.equal(result?.items.length, 100);
+  assert.equal(result.newestUpdateAt, Date.parse('2026-11-18T02:42:22.123Z'));
+  assert.equal(result.items[0].startsAt, Date.parse('2026-11-18T01:42:22.100Z'));
+  assert.equal(result.items[0].endsAt, Date.parse('2026-11-18T01:42:22.120Z'));
+  for (const invalid of [
+    '2026-11-31T02:42:22.1', '2026-11-18T24:00:00.1', '2026-11-18T02:42:22.',
+    '2026-11-18T02:42:22.12345678', '2026-11-18T02:42:22.1+01:00', '2026-11-18T03:20:00.001'
+  ]) {
+    time.datemodified = invalid;
+    assert.equal(normalizeGdacsMachine(batch, now), null, invalid);
+  }
+});
+
 test('GDACS Feed and Pages fetching and browser mapping preserve distinct coverage and cache degradation', async () => {
   for (const surface of ['feed', 'pages']) {
     let mode = 'machine';

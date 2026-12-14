@@ -12,9 +12,13 @@ function text(value, max) {
 }
 
 function providerTime(value) {
-  if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/.test(value)) return null;
-  const ms = Date.parse(value + 'Z');
-  return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 19) === value ? ms : null;
+  if (typeof value !== 'string') return null;
+  const match = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.(\d{1,7}))?$/.exec(value);
+  if (!match || match[0] !== value) return null;
+  // Provider times are UTC. Retain milliseconds from either timestamp form.
+  const utc = `${match[1]}.${(match[2] ?? '').slice(0, 3).padEnd(3, '0')}Z`;
+  const ms = Date.parse(utc);
+  return Number.isFinite(ms) && new Date(ms).toISOString() === utc ? ms : null;
 }
 
 function reportLink(value, eventType, eventId, episodeId) {
