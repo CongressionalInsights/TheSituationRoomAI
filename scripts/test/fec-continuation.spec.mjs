@@ -362,6 +362,66 @@ test('Employer-only continuation starts at page one, binds the scope, and gives 
   assert.ok(employerCalls.every((x, i) => x.at - outbound[prior + i - 1].at >= 150));
 });
 
+test('Slow employer-only pages advance within separate existing deadlines', async t => {
+  let now = 1795000000000;
+  const budgets = [];
+  t.mock.method(AbortSignal, 'timeout', ms => {
+    budgets.push(ms);
+    return new AbortController().signal;
+  });
+  const calls = [];
+  const rt = { now: () => now, enforcePacing: true, sleep: async ms => { now += ms; }, fetch: async raw => {
+    const url = new URL(raw);
+    assert.equal(url.searchParams.get('contributor_employer'), 'Acme');
+    assert.equal(url.searchParams.has('contributor_name'), false);
+    assert.equal(url.searchParams.get('per_page'), '100');
+    const seek = url.searchParams.get('last_index');
+    calls.push(seek);
+    const responseMs = seek ? 19_000 : 28_000;
+    const allowance = budgets.at(-1);
+    now += Math.min(responseMs, allowance);
+    if (responseMs > allowance) throw new DOMException('Fixture deadline', 'TimeoutError');
+    const id = seek ? 2 : 1;
+    return response([row(id)], indexes(id));
+  } };
+  const first = await fetchMoneyFlows({ query: 'Acme', start: '2026-01-01', end: '2026-12-15', mode: 'fec_employer_pages' }, rt);
+  assert.deepEqual(first.items.map(item => item.sourceId), ['1']);
+  assert.equal(first.coverage.complete, false);
+  assert.deepEqual(first.sources.fec.coverage.reasons, ['page_budget']);
+  const second = await fetchMoneyFlows(first.fecTraversal.next, rt);
+  assert.deepEqual(first.items.concat(second.items).map(item => item.sourceId), ['1', '2']);
+  assert.equal(second.items[0].matchRole, 'reported_employer');
+  assert.equal(second.coverage.complete, false);
+  assert.equal(decode(second.fecTraversal.next.cursor).page, 3);
+  assert.deepEqual(calls, [null, '1']);
+  assert.deepEqual(budgets, [30_000, 30_000]);
+});
+
+test('Employer-only timeout caps the retry at the remaining budget and holds its cursor', async t => {
+  let now = 1795000000000;
+  const budgets = [];
+  t.mock.method(AbortSignal, 'timeout', ms => {
+    budgets.push(ms);
+    return new AbortController().signal;
+  });
+  const calls = [];
+  const rt = { now: () => now, sleep: async ms => { now += ms; }, fetch: async raw => {
+    calls.push(raw);
+    now += budgets.at(-1);
+    throw new DOMException('Fixture deadline', 'TimeoutError');
+  } };
+  const initial = now;
+  const result = await fetchMoneyFlows({ query: 'Acme', start: '2026-01-01', end: '2026-12-15', mode: 'fec_employer_pages' }, rt);
+  assert.deepEqual(budgets, [30_000, 14_500]);
+  assert.equal(now - initial, MONEY_BUDGET.deadlineMs);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0], calls[1]);
+  assert.equal(decode(result.fecTraversal.next.cursor).page, 1);
+  assert.equal(result.sources.fec.coverage.status, 'unavailable');
+  assert.equal(result.coverage.complete, false);
+  assert.deepEqual(result.items, []);
+});
+
 test('Employer-only batches preserve the native provider deadline and Retry-After cursor', async () => {
   let now = 1795000000000;
   let calls = 0;

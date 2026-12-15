@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto';
 export const MONEY_BUDGET = Object.freeze({ requests: 12, pages: 3, deadlineMs: 45000, timeoutMs: 15000 });
 const FEC_EMPLOYER_FIRST_PAGE_TIMEOUT_MS = 25_000;
+const FEC_EMPLOYER_TRAVERSAL_TIMEOUT_MS = 30_000;
 // LDA publishes rate limits, not a total request/page limit. Keep only the HTTP
 // response deadline for aggregate sampling; page traversal has no total cap.
 const LDA_INTERVAL_MS = 4100; // Anonymous: 15 requests/minute (lda.gov/api/tos/).
@@ -70,7 +71,11 @@ async function request(ctx, url, options = {}, retry = false, details = {}) {
   const deadlineMs = details.deadlineMs ?? ctx.budget.deadlineMs;
   const retryDelayMs = 500;
   const firstEmployerPage = details.filter === 'contributor_employer' && details.page === 1;
-  const useRemainingBudgetForRetry = details.deadlineMs !== undefined || firstEmployerPage;
+  const useRemainingBudgetForRetry = details.deadlineMs !== undefined || firstEmployerPage || details.employerOnly;
+  // The explicit employer traversal has a fresh deadline per batch. Give its
+  // first attempt more of that time and leave the retry bounded by the remainder.
+  const firstAttemptTimeoutMs = details.employerOnly ? FEC_EMPLOYER_TRAVERSAL_TIMEOUT_MS
+    : firstEmployerPage ? FEC_EMPLOYER_FIRST_PAGE_TIMEOUT_MS : ctx.budget.timeoutMs;
   const canRetry = attempt => attempt === 0 && retry &&
     (!useRemainingBudgetForRetry || ctx.now() - ctx.started + retryDelayMs < deadlineMs);
   const frozenUrl = String(url);
@@ -88,8 +93,7 @@ async function request(ctx, url, options = {}, retry = false, details = {}) {
     ctx.requests++; ctx.lastRequest = ctx.now();
     recordDiagnostic(ctx, details, 'request_start', true, attempt + 1);
     let response;
-    const timeoutMs = firstEmployerPage && attempt === 0
-      ? FEC_EMPLOYER_FIRST_PAGE_TIMEOUT_MS : ctx.budget.timeoutMs;
+    const timeoutMs = attempt === 0 ? firstAttemptTimeoutMs : ctx.budget.timeoutMs;
     try {
       response = await ctx.fetch(frozenUrl, { ...frozenOptions,
         signal: AbortSignal.timeout(Math.max(1, Math.min(timeoutMs, deadlineMs - (ctx.now() - ctx.started)))) });
@@ -555,7 +559,7 @@ export async function acquireFecPages({ terms, range, binding, cursor, key, runt
   if (state.halted) reason = state.halted;
   else if (state.retryAt !== null && state.retryAt > ctx.now()) reason = 'provider_cooldown';
   while (!reason && state.search < plan.length) {
-    const spec = plan.at(state.search), details = { filter: spec.filter, year: spec.cycle, page: state.page, pageKind: 'ordinal' };
+    const spec = plan.at(state.search), details = { filter: spec.filter, year: spec.cycle, page: state.page, pageKind: 'ordinal', employerOnly };
     if (queryPages >= ctx.budget.pages || (employerOnly && pagesRead >= 1)) { reason = 'page_budget'; recordDiagnostic(ctx, details, reason); break; }
     const currentKey = hash(state.indexes);
     if (cursors.has(currentKey)) { reason = 'pagination_stalled'; state.halted = reason; recordDiagnostic(ctx, details, 'repeated_cursor'); break; }
