@@ -76,30 +76,72 @@ export function normalizeGdacsMachine(value, now) {
   };
 }
 
-export async function readGdacsMachine({ fetchImpl = fetch, now = Date.now, timeoutMs = 20_000 }) {
-  if (!Number.isFinite(timeoutMs) || timeoutMs < 1) return null;
+export async function readGdacsMachine({ fetchImpl = fetch, now = Date.now, timeoutMs = 20_000, diagnosticSurface }) {
+  const logOutcome = ['feed', 'mcp', 'pages'].includes(diagnosticSurface);
+  const started = logOutcome ? performance.now() : 0;
+  let phase = 'request';
+  let outcome;
+  let status = null;
+  let signal;
+  let normalized;
   try {
+    if (!Number.isFinite(timeoutMs) || timeoutMs < 1) {
+      outcome = 'no_budget';
+      return null;
+    }
+    signal = AbortSignal.timeout(Math.min(20_000, Math.floor(timeoutMs)));
     const response = await fetchImpl(sourceUrl, {
       method: 'GET', headers: { Accept: 'application/geo+json, application/json' },
-      credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(Math.min(20_000, Math.floor(timeoutMs)))
+      credentials: 'omit', redirect: 'error', signal
     });
+    status = response.status;
     const mime = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
-    if (response.status !== 200 || !['application/json', 'application/geo+json'].includes(mime) || !response.body) {
+    const validMime = ['application/json', 'application/geo+json'].includes(mime);
+    if (response.status !== 200 || !validMime || !response.body) {
+      outcome = response.status !== 200 ? 'http_status' : !validMime ? 'unexpected_media_type' : 'empty_body';
       await response.body?.cancel();
       return null;
     }
+    phase = 'body';
     const chunks = [];
     let bytes = 0;
     for await (const chunk of response.body) {
       bytes += chunk.length;
-      if (bytes > maxBytes) return null;
+      if (bytes > maxBytes) {
+        outcome = 'body_cap';
+        return null;
+      }
       chunks.push(chunk);
     }
     const observedAt = now();
-    const normalized = normalizeGdacsMachine(JSON.parse(Buffer.concat(chunks).toString('utf8')), observedAt);
-    return normalized && observedAt - normalized.newestUpdateAt <= freshnessMs ? normalized : null;
-  } catch {
+    phase = 'json';
+    const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    phase = 'schema';
+    normalized = normalizeGdacsMachine(parsed, observedAt);
+    if (!normalized) {
+      outcome = 'invalid_schema';
+      return null;
+    }
+    phase = 'freshness';
+    const fresh = observedAt - normalized.newestUpdateAt <= freshnessMs;
+    outcome = fresh ? 'fresh' : 'valid_stale';
+    return fresh ? normalized : null;
+  } catch (error) {
+    const code = error?.cause?.code ?? error?.code;
+    const timedOut = signal?.aborted || error?.name === 'TimeoutError'
+      || ['ETIMEDOUT', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_BODY_TIMEOUT'].includes(code);
+    outcome ??= phase === 'json' ? 'invalid_json'
+      : phase === 'schema' ? 'invalid_schema'
+      : timedOut ? 'timeout' : 'transport_error';
     return null;
+  } finally {
+    if (logOutcome) {
+      console.info(JSON.stringify({
+        event: 'gdacs_machine_acquisition', surface: diagnosticSurface, phase, outcome,
+        httpStatus: status, elapsedMs: Math.round(performance.now() - started),
+        itemCount: normalized?.items.length ?? null, newestUpdateAt: normalized?.newestUpdateAt ?? null
+      }));
+    }
   }
 }
 

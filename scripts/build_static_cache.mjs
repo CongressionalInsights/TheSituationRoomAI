@@ -583,9 +583,13 @@ async function fetchFeedProxyFallback(feed, { params = {} } = {}) {
 }
 
 async function fetchGdacsPagesMachine() {
-  const direct = await fetchGdacsMachinePayload({});
+  const direct = await fetchGdacsMachinePayload({ diagnosticSurface: 'pages' });
   if (direct) return direct;
 
+  const started = Date.now();
+  let status = null;
+  let outcome = 'transport_error';
+  let newestUpdateAt = null;
   try {
     return await fetchWithTimeout(`${DEFAULT_FEED_PROXY_BASE}/api/feed`, {
       method: 'POST',
@@ -594,36 +598,58 @@ async function fetchGdacsPagesMachine() {
       redirect: 'error',
       body: JSON.stringify({ id: 'gdacs-alerts', force: true })
     }, 25_000, async response => {
+      status = response.status;
       if (!response.ok || !response.body || normalizeContentType(response.headers.get('content-type')) !== 'application/json') {
+        outcome = response.ok ? 'invalid_response' : 'http_status';
         await response.body?.cancel();
         return null;
       }
+      outcome = 'body_error';
       const chunks = [];
       let bytes = 0;
       for await (const chunk of response.body) {
         bytes += chunk.byteLength;
-        if (bytes > 2 * 1024 * 1024) return null;
+        if (bytes > 2 * 1024 * 1024) {
+          outcome = 'body_cap';
+          return null;
+        }
         chunks.push(chunk);
       }
+      outcome = 'invalid_json';
       const payload = JSON.parse(Buffer.concat(chunks).toString('utf8'));
       // A Feed cache can contain the previously published Pages snapshot.
       // Accept only a fresh official machine acquisition so it cannot recirculate.
       if (payload?.id !== 'gdacs-alerts' || payload.error || payload.httpStatus !== 200
         || payload.contentType !== gdacsMachineMime || payload.fallback !== gdacsMachineFallback
         || payload.fallbackUsed !== true || payload.proxyUsed !== null
-        || payload.sourceUrl !== gdacsMachineUrl || payload.fetchedUrl !== gdacsMachineUrl) return null;
+        || payload.sourceUrl !== gdacsMachineUrl || payload.fetchedUrl !== gdacsMachineUrl) {
+        outcome = payload?.fallback === 'live-cache' || payload?.fallback === 'seed-cache' ? 'cached_response' : 'ineligible_response';
+        return null;
+      }
       const updates = parseGdacsMachineBody(payload.body);
       const now = Date.now();
-      if (!Number.isSafeInteger(updates?.newestUpdateAt) || updates.newestUpdateAt > now
-        || now - updates.newestUpdateAt > 90 * 60_000) return null;
+      if (!Number.isSafeInteger(updates?.newestUpdateAt) || updates.newestUpdateAt > now) {
+        outcome = 'invalid_updates';
+        return null;
+      }
+      newestUpdateAt = updates.newestUpdateAt;
+      if (now - newestUpdateAt > 90 * 60_000) {
+        outcome = 'valid_stale';
+        return null;
+      }
+      outcome = 'fresh';
       return {
         id: payload.id, fetchedAt: now, contentType: gdacsMachineMime, httpStatus: 200,
         body: JSON.stringify(updates), fallback: gdacsMachineFallback, fallbackUsed: true, stale: true,
         sourceUrl: gdacsMachineUrl, fetchedUrl: gdacsMachineUrl, proxyUsed: 'tsr-feed'
       };
     });
-  } catch {
+  } catch (error) {
+    if (error?.name === 'AbortError' || error?.name === 'TimeoutError') outcome = 'timeout';
     return null;
+  } finally {
+    console.info(JSON.stringify({ event: 'gdacs_pages_feed_acquisition', outcome, httpStatus: status,
+      elapsedMs: Date.now() - started, newestUpdateAt }));
   }
 }
 

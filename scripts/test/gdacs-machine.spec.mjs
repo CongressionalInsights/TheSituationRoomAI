@@ -70,6 +70,36 @@ test('GDACS actual API schema stays update-only, bounded, attributed and safe to
   assert.equal(massive, null);
 });
 
+test('GDACS Pages machine diagnostics distinguish upstream responses from stale data without leaking raw data', async (t) => {
+  const diagnostics = [];
+  t.mock.method(console, 'info', line => diagnostics.push(JSON.parse(line)));
+  const cases = [
+    { response: () => machineResponse(), expected: 'fresh', status: 200 },
+    { response: () => machineResponse(), expected: 'valid_stale', status: 200, clock: now + 90 * 60_000 },
+    { response: () => new Response('private marker', { status: 403 }), expected: 'http_status', status: 403 },
+    { response: () => new Response('<html>private marker</html>'), expected: 'unexpected_media_type', status: 200 },
+    { response: () => new Response('private marker', { headers: { 'content-type': 'application/json' } }), expected: 'invalid_json', status: 200 },
+    { response: () => Response.json({ privateMarker: true }), expected: 'invalid_schema', status: 200 },
+    { response: () => { throw new DOMException('private marker', 'TimeoutError'); }, expected: 'timeout', status: null },
+    { response: () => { throw new Error('private marker'); }, expected: 'transport_error', status: null }
+  ];
+  for (const { response, expected, status, clock = now } of cases) {
+    const result = await fetchGdacsMachinePayload({ diagnosticSurface: 'pages', fetchImpl: response, now: () => clock });
+    assert.equal(Boolean(result), expected === 'fresh');
+    const logged = diagnostics.at(-1);
+    assert.deepEqual(Object.keys(logged).sort(),
+      ['elapsedMs', 'event', 'httpStatus', 'itemCount', 'newestUpdateAt', 'outcome', 'phase', 'surface']);
+    assert.equal(logged.outcome, expected);
+    assert.equal(logged.httpStatus, status);
+    const timestamp = ['fresh', 'valid_stale'].includes(expected) ? Date.parse('2026-11-18T02:42:22Z') : null;
+    assert.equal(logged.newestUpdateAt, timestamp);
+    assert.doesNotMatch(JSON.stringify(logged), /private.?marker|example|gdacs\.org/i);
+  }
+  assert.equal(diagnostics.length, cases.length);
+  await fetchGdacsMachinePayload({ fetchImpl: machineResponse, now: () => now });
+  assert.equal(diagnostics.length, cases.length, 'existing service calls do not emit Pages diagnostics');
+});
+
 test('GDACS keeps all 100 events when one provider timestamp gains fractional seconds', () => {
   const batch = structuredClone(synthetic);
   const example = batch.features[0];
@@ -110,11 +140,16 @@ test('GDACS Pages accepts a fresh official Feed result and rejects cached or unt
   let calls = 0;
   let direct;
   let response;
+  const diagnostics = [];
   const acquire = extract('../build_static_cache.mjs', ['async function fetchGdacsPagesMachine('], {
     DEFAULT_FEED_PROXY_BASE: trustedBase, gdacsMachineFallback, gdacsMachineMime, gdacsMachineUrl: sourceUrl,
     parseGdacsMachineBody, normalizeContentType: value => value?.split(';')[0].trim().toLowerCase(),
     Date: { now: () => now }, Buffer,
-    fetchGdacsMachinePayload: async () => direct,
+    console: { info: line => diagnostics.push(JSON.parse(line)) },
+    fetchGdacsMachinePayload: async options => {
+      assert.equal(options.diagnosticSurface, 'pages');
+      return direct;
+    },
     fetchWithTimeout: async (target, options, timeout, consume) => {
       calls++;
       assert.equal(target, trustedBase + '/api/feed');
@@ -123,12 +158,14 @@ test('GDACS Pages accepts a fresh official Feed result and rejects cached or unt
       assert.equal(options.redirect, 'error');
       assert.deepEqual(JSON.parse(options.body), { id: 'gdacs-alerts', force: true });
       assert.equal(timeout, 25_000);
+      if (response instanceof Error) throw response;
       return consume(response);
     }
   });
   direct = live;
   assert.equal(await acquire(), live);
   assert.equal(calls, 0);
+  assert.equal(diagnostics.length, 0, 'direct success does not touch the relay or its diagnostics');
 
   direct = null;
   response = Response.json({ ...live, extraField: 'must not be published' });
@@ -145,22 +182,33 @@ test('GDACS Pages accepts a fresh official Feed result and rejects cached or unt
   assert.equal(verifyGdacsEnvelope(relay, 'feed', now).status, 'cache_or_unavailable');
   assert.equal(summarizeProxyPayload(feed, relay).directMachineFallback, false);
 
-  for (response of [
-    Response.json({ ...live, fallback: 'live-cache' }),
-    Response.json({ ...live, proxyUsed: 'tsr-feed' }),
-    Response.json({ ...live, sourceUrl: 'https://example.invalid/' }),
-    Response.json({ ...live, fetchedUrl: 'https://example.invalid/' }),
-    Response.json({ ...live, body: JSON.stringify(staleBody) }),
-    Response.json({ ...live, body: JSON.stringify(futureBody) }),
-    Response.json({ ...live, body: '{}' }),
-    Response.json({ ...live, httpStatus: 503 }),
-    Response.json(live, { status: 503 }),
-    new Response('<html>unavailable</html>'),
-    Response.json({ ...live, oversized: 'x'.repeat(2 * 1024 * 1024) })
-  ]) {
+  assert.equal(diagnostics.at(-1).outcome, 'fresh');
+  assert.equal(diagnostics.at(-1).newestUpdateAt, Date.parse('2026-11-18T02:42:22Z'));
+  const cases = [
+    [Response.json({ ...live, fallback: 'live-cache' }), 'cached_response'],
+    [Response.json({ ...live, proxyUsed: 'tsr-feed' }), 'ineligible_response'],
+    [Response.json({ ...live, sourceUrl: 'https://example.invalid/' }), 'ineligible_response'],
+    [Response.json({ ...live, fetchedUrl: 'https://example.invalid/' }), 'ineligible_response'],
+    [Response.json({ ...live, body: JSON.stringify(staleBody) }), 'valid_stale'],
+    [Response.json({ ...live, body: JSON.stringify(futureBody) }), 'invalid_updates'],
+    [Response.json({ ...live, body: '{}' }), 'invalid_updates'],
+    [Response.json({ ...live, httpStatus: 503 }), 'ineligible_response'],
+    [Response.json(live, { status: 503 }), 'http_status'],
+    [new Response('<html>private marker</html>'), 'invalid_response'],
+    [new Response('private marker', { headers: { 'content-type': 'application/json' } }), 'invalid_json'],
+    [Response.json({ ...live, oversized: 'x'.repeat(2 * 1024 * 1024) }), 'body_cap'],
+    [new DOMException('private marker', 'AbortError'), 'timeout'],
+    [new Error('private marker'), 'transport_error']
+  ];
+  for (const [reply, outcome] of cases) {
+    response = reply;
     const before = calls;
     assert.equal(await acquire(), null);
     assert.equal(calls, before + 1);
+    const logged = diagnostics.at(-1);
+    assert.deepEqual(Object.keys(logged).sort(), ['elapsedMs', 'event', 'httpStatus', 'newestUpdateAt', 'outcome']);
+    assert.equal(logged.outcome, outcome);
+    assert.doesNotMatch(JSON.stringify(logged), /private marker|example/);
   }
 });
 
@@ -199,7 +247,7 @@ test('GDACS Feed and Pages fetching and browser mapping preserve distinct covera
         };
       },
       fetchLiveFallback: async () => cachedRss, isUsableRssSnapshot: () => true,
-      buildGdacsPrimaryFailureDiagnostic, console: { warn() {} },
+      buildGdacsPrimaryFailureDiagnostic, console: { warn() {}, info() {} },
       isDefaultOpenAqRequest: () => false, isStateConnectorFeed: () => false, isEiaFeed: () => false,
       buildUrl: url => url, applyUrlParams: url => url, applyCongressCommitteeDateWindow: url => url,
       applyKey: url => ({ url, headers: {} }), mergeFeedParams: () => ({}), sanitizeParamsObject: () => ({}), serializeParams: () => '',
