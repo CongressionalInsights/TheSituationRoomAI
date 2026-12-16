@@ -599,7 +599,8 @@ async function fetchGdacsPagesMachine() {
       body: JSON.stringify({ id: 'gdacs-alerts', force: true })
     }, 25_000, async response => {
       status = response.status;
-      if (!response.ok || !response.body || normalizeContentType(response.headers.get('content-type')) !== 'application/json') {
+      const mediaType = normalizeContentType(response.headers.get('content-type')).split(';', 1)[0].trim();
+      if (!response.ok || !response.body || mediaType !== 'application/json') {
         outcome = response.ok ? 'invalid_response' : 'http_status';
         await response.body?.cancel();
         return null;
