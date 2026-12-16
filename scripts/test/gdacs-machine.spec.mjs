@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { buildMcpServer, fetchRaw } from '../../gcp/mcp-proxy/server.js';
 import { buildGdacsPrimaryFailureDiagnostic } from '../../gcp/feed-proxy/firms-diagnostics.js';
 import { verifyGdacsCandidate, verifyGdacsEnvelope } from '../verify_gdacs_candidate.mjs';
-import { gdacsMachineMime, normalizeGdacsMachine, parseGdacsMachineBody, fetchGdacsMachinePayload, sourceUrl } from '../../gcp/mcp-proxy/gdacs-machine.js';
+import { gdacsMachineFallback, gdacsMachineMime, normalizeGdacsMachine, parseGdacsMachineBody, fetchGdacsMachinePayload, sourceUrl } from '../../gcp/mcp-proxy/gdacs-machine.js';
 import { summarizeSignals, summarizeProxyPayload } from '../../analysis/monitor/lib/audit.mjs';
 
 const localRequire = createRequire(new URL('../../gcp/mcp-proxy/server.js', import.meta.url));
@@ -98,12 +98,86 @@ test('GDACS keeps all 100 events when one provider timestamp gains fractional se
   }
 });
 
+test('GDACS Pages accepts a fresh official Feed result and rejects cached or untrusted replies', async () => {
+  const live = await fetchGdacsMachinePayload({ now: () => now, fetchImpl: machineResponse });
+  const staleBody = JSON.parse(live.body);
+  staleBody.items.forEach(row => { row.updatedAt -= 90 * 60_000; });
+  staleBody.newestUpdateAt -= 90 * 60_000;
+  const futureBody = JSON.parse(live.body);
+  futureBody.items[0].updatedAt = now + 1;
+  futureBody.newestUpdateAt = now + 1;
+  const trustedBase = 'https://situation-room-feed-382918878290.us-central1.run.app';
+  let calls = 0;
+  let direct;
+  let response;
+  const acquire = extract('../build_static_cache.mjs', ['async function fetchGdacsPagesMachine('], {
+    DEFAULT_FEED_PROXY_BASE: trustedBase, gdacsMachineFallback, gdacsMachineMime, gdacsMachineUrl: sourceUrl,
+    parseGdacsMachineBody, normalizeContentType: value => value?.split(';')[0].trim().toLowerCase(),
+    Date: { now: () => now }, Buffer,
+    fetchGdacsMachinePayload: async () => direct,
+    fetchWithTimeout: async (target, options, timeout, consume) => {
+      calls++;
+      assert.equal(target, trustedBase + '/api/feed');
+      assert.equal(options.method, 'POST');
+      assert.equal(options.credentials, 'omit');
+      assert.equal(options.redirect, 'error');
+      assert.deepEqual(JSON.parse(options.body), { id: 'gdacs-alerts', force: true });
+      assert.equal(timeout, 25_000);
+      return consume(response);
+    }
+  });
+  direct = live;
+  assert.equal(await acquire(), live);
+  assert.equal(calls, 0);
+
+  direct = null;
+  response = Response.json({ ...live, extraField: 'must not be published' });
+  const relay = await acquire();
+  assert.equal(calls, 1);
+  assert.equal(relay.body, live.body);
+  assert.equal(relay.sourceUrl, sourceUrl);
+  assert.equal(relay.proxyUsed, 'tsr-feed');
+  assert.equal(relay.stale, true);
+  assert.equal(Object.hasOwn(relay, 'extraField'), false);
+  const verification = verifyGdacsEnvelope(relay, 'pages', now);
+  assert.equal(verification.status, 'machine_fallback_verified');
+  assert.equal(verification.transport, 'tsr-feed');
+  assert.equal(verifyGdacsEnvelope(relay, 'feed', now).status, 'cache_or_unavailable');
+  assert.equal(summarizeProxyPayload(feed, relay).directMachineFallback, false);
+
+  for (response of [
+    Response.json({ ...live, fallback: 'live-cache' }),
+    Response.json({ ...live, proxyUsed: 'tsr-feed' }),
+    Response.json({ ...live, sourceUrl: 'https://example.invalid/' }),
+    Response.json({ ...live, fetchedUrl: 'https://example.invalid/' }),
+    Response.json({ ...live, body: JSON.stringify(staleBody) }),
+    Response.json({ ...live, body: JSON.stringify(futureBody) }),
+    Response.json({ ...live, body: '{}' }),
+    Response.json({ ...live, httpStatus: 503 }),
+    Response.json(live, { status: 503 }),
+    new Response('<html>unavailable</html>'),
+    Response.json({ ...live, oversized: 'x'.repeat(2 * 1024 * 1024) })
+  ]) {
+    const before = calls;
+    assert.equal(await acquire(), null);
+    assert.equal(calls, before + 1);
+  }
+});
+
 test('GDACS Feed and Pages fetching and browser mapping preserve distinct coverage and cache degradation', async () => {
   for (const surface of ['feed', 'pages']) {
     let mode = 'machine';
     let requests = 0;
+    let proxyRequests = 0;
+    const relay = await fetchGdacsMachinePayload({ now: () => now, fetchImpl: machineResponse });
     const context = {
-      gdacsMachineMime, parseGdacsMachineBody,
+      gdacsMachineMime, gdacsMachineFallback, gdacsMachineUrl: sourceUrl, parseGdacsMachineBody,
+      DEFAULT_FEED_PROXY_BASE: 'https://fixture.invalid',
+      normalizeContentType: value => value?.split(';')[0].trim().toLowerCase(), Buffer,
+      fetchWithTimeout: async (_url, _options, _timeout, consume) => {
+        proxyRequests++;
+        return consume(mode.startsWith('relay') ? Response.json(relay) : new Response(null, { status: 503 }));
+      },
       fetchGdacsMachinePayload: (options) => {
         assert.ok(options && typeof options === 'object', 'GDACS fallback must pass an options object');
         return fetchGdacsMachinePayload({
@@ -116,9 +190,9 @@ test('GDACS Feed and Pages fetching and browser mapping preserve distinct covera
         });
       },
       cache: new Map(), seededFeedFallbacks: new Map(), SEEDED_JSON_FALLBACK_IDS: new Set(),
-      appConfig: feeds.app, FETCH_TIMEOUT_MS: 20000, TIMEOUT_MS: 20000, URL, Date,
+      appConfig: feeds.app, FETCH_TIMEOUT_MS: 20000, TIMEOUT_MS: 20000, URL, Date: class extends Date { static now() { return now; } },
       fetchRssWithFallbacks: async () => {
-        if (mode === 'rss-error') throw new Error('RSS transport failed');
+        if (mode === 'rss-error' || mode === 'relay-transport') throw new Error('RSS transport failed');
         return {
           response: { ok: true, status: 200 }, valid: mode === 'rss',
           body: mode === 'rss' ? cachedRss.body : '<html>blocked</html>', contentType: mode === 'rss' ? 'application/xml' : 'text/html'
@@ -137,7 +211,7 @@ test('GDACS Feed and Pages fetching and browser mapping preserve distinct covera
     };
     const acquire = surface === 'feed'
       ? extract('../../gcp/feed-proxy/server.js', ['async function fetchFeed('], context)
-      : extract('../build_static_cache.mjs', ['async function buildFeedPayload('], context);
+      : extract('../build_static_cache.mjs', ['async function fetchGdacsPagesMachine(', 'async function buildFeedPayload('], context);
     const payload = await acquire(feed, { force: true });
     assert.equal(payload.contentType, gdacsMachineMime);
     assert.equal(verifyGdacsEnvelope(payload, surface, now).status, 'machine_fallback_verified');
@@ -145,6 +219,12 @@ test('GDACS Feed and Pages fetching and browser mapping preserve distinct covera
       mode = 'rss-error';
       const afterTransportFailure = await acquire(feed);
       assert.equal(verifyGdacsEnvelope(afterTransportFailure, surface, now).status, 'machine_fallback_verified');
+      assert.equal(proxyRequests, 0);
+      for (mode of ['relay-transport', 'relay-invalid']) {
+        const viaFeed = await acquire(feed);
+        assert.equal(verifyGdacsEnvelope(viaFeed, surface, now).transport, 'tsr-feed');
+      }
+      assert.equal(proxyRequests, 2);
     }
     const browser = extract('../../public/app.js', ['async function fetchFeed('], {
       gdacsMachineMime, parseGdacsMachineBody, URLSearchParams, Date, isStaticMode: () => surface === 'pages',
@@ -170,7 +250,7 @@ test('GDACS Feed and Pages fetching and browser mapping preserve distinct covera
     const primary = await acquire(feed, { force: true });
     assert.equal(primary.body, cachedRss.body);
     assert.equal(primary.fallback, undefined);
-    assert.equal(requests, surface === 'pages' ? 3 : 2, 'successful primary does not call the alternate');
+    assert.equal(requests, surface === 'pages' ? 5 : 2, 'successful primary does not call the alternate');
   }
 });
 
