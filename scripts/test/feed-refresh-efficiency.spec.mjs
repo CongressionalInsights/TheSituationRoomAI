@@ -522,7 +522,7 @@ test('GDACS static builder explicitly marks live-cache fallback stale without ch
   const source = fs.readFileSync(new URL('../build_static_cache.mjs', import.meta.url), 'utf8');
   const start = source.indexOf('  if (payload.error && isRssFeed) {');
   const end = source.indexOf("\n  if (payload.error && feed.id === 'nasa-firms')", start);
-  const run = new Function('payload','isRssFeed','feed','fetchLiveFallback','isUsableRssSnapshot','seededFeedFallbacks','fetchGdacsMachinePayload',`return (async()=>{${source.slice(start,end)}})();`);
+  const run = new Function('payload','isRssFeed','feed','fetchLiveFallback','isUsableRssSnapshot','seededFeedFallbacks','fetchGdacsPagesMachine',`return (async()=>{${source.slice(start,end)}})();`);
   const original = { body: 'synthetic preserved XML', fetchedAt: Date.parse(gdacsPublishedFallback.generatedAt) };
   return Promise.all(['gdacs-alerts','bbc-world'].map(async id => {
     const result = await run({error:'invalid_rss'},true,{id},async()=>original,()=>true,new Map(),async()=>null);
