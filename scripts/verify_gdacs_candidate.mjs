@@ -44,11 +44,14 @@ export function verifyGdacsEnvelope(payload, surface, now = Date.now()) {
   const machine = isMachine ? parseGdacsMachineBody(payload.body) : null;
   if (isMachine) {
     assert.ok(machine && payload.fallbackUsed === true, 'Invalid GDACS update envelope or fallback attribution.');
-    if (!payload.proxyUsed && payload.fetchedUrl === sourceUrl && (surface === 'mcp' || payload.fallback === gdacsMachineFallback)) {
+    const viaFeed = surface === 'pages' && payload.proxyUsed === 'tsr-feed';
+    if ((!payload.proxyUsed || viaFeed) && payload.fetchedUrl === sourceUrl
+      && (surface === 'mcp' || payload.fallback === gdacsMachineFallback)) {
       if (surface !== 'mcp') assert.equal(payload.stale, true, 'Primary degradation must be preserved.');
       if (fresh(machine.newestUpdateAt, now)) return {
         status: 'machine_fallback_verified', count: machine.items.length, newestAt: machine.newestUpdateAt,
-        timeSemantics: 'updated', coverage: machine.coverage, provider: sourceUrl
+        timeSemantics: 'updated', coverage: machine.coverage, provider: sourceUrl,
+        ...(viaFeed ? { transport: 'tsr-feed' } : {})
       };
     }
     return { status: 'cache_or_unavailable', newestAt: machine.newestUpdateAt, timeSemantics: 'updated' };

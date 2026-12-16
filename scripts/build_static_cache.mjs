@@ -1,4 +1,6 @@
-import { fetchGdacsMachinePayload, gdacsMachineMime, parseGdacsMachineBody } from '../gcp/mcp-proxy/gdacs-machine.js';
+import {
+  fetchGdacsMachinePayload, gdacsMachineFallback, gdacsMachineMime, parseGdacsMachineBody, sourceUrl as gdacsMachineUrl
+} from '../gcp/mcp-proxy/gdacs-machine.js';
 import { mkdir, readFile, writeFile, rm } from 'fs/promises';
 import { dirname, join } from 'path';
 import { redactCredentialFields, sanitizeEiaBody } from '../analysis/monitor/lib/public_payload_safety.mjs';
@@ -580,6 +582,51 @@ async function fetchFeedProxyFallback(feed, { params = {} } = {}) {
   }
 }
 
+async function fetchGdacsPagesMachine() {
+  const direct = await fetchGdacsMachinePayload({});
+  if (direct) return direct;
+
+  try {
+    return await fetchWithTimeout(`${DEFAULT_FEED_PROXY_BASE}/api/feed`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      credentials: 'omit',
+      redirect: 'error',
+      body: JSON.stringify({ id: 'gdacs-alerts', force: true })
+    }, 25_000, async response => {
+      if (!response.ok || !response.body || normalizeContentType(response.headers.get('content-type')) !== 'application/json') {
+        await response.body?.cancel();
+        return null;
+      }
+      const chunks = [];
+      let bytes = 0;
+      for await (const chunk of response.body) {
+        bytes += chunk.byteLength;
+        if (bytes > 2 * 1024 * 1024) return null;
+        chunks.push(chunk);
+      }
+      const payload = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      // A Feed cache can contain the previously published Pages snapshot.
+      // Accept only a fresh official machine acquisition so it cannot recirculate.
+      if (payload?.id !== 'gdacs-alerts' || payload.error || payload.httpStatus !== 200
+        || payload.contentType !== gdacsMachineMime || payload.fallback !== gdacsMachineFallback
+        || payload.fallbackUsed !== true || payload.proxyUsed !== null
+        || payload.sourceUrl !== gdacsMachineUrl || payload.fetchedUrl !== gdacsMachineUrl) return null;
+      const updates = parseGdacsMachineBody(payload.body);
+      const now = Date.now();
+      if (!Number.isSafeInteger(updates?.newestUpdateAt) || updates.newestUpdateAt > now
+        || now - updates.newestUpdateAt > 90 * 60_000) return null;
+      return {
+        id: payload.id, fetchedAt: now, contentType: gdacsMachineMime, httpStatus: 200,
+        body: JSON.stringify(updates), fallback: gdacsMachineFallback, fallbackUsed: true, stale: true,
+        sourceUrl: gdacsMachineUrl, fetchedUrl: gdacsMachineUrl, proxyUsed: 'tsr-feed'
+      };
+    });
+  } catch {
+    return null;
+  }
+}
+
 function buildFeedProxyFallbackParams(feed) {
   if (!feed) return {};
   if (feed.id === 'state-legislation') {
@@ -696,7 +743,9 @@ async function loadBestFallbackPayload(feed, { allowSeededJson = false } = {}) {
     return { ...liveFallback, fetchedAt: Date.now(), stale: true, fallback: 'live-cache',
       ...(feed.id === 'bls-cpi' ? { body: sanitizeBlsBody(liveFallback.body), fallbackUsed: true } : {}) };
   }
-  const proxyFallback = await fetchFeedProxyFallback(feed, { params: buildFeedProxyFallbackParams(feed) });
+  // GDACS already attempted its provenance-checked Feed route before loading snapshots.
+  const proxyFallback = feed.id === 'gdacs-alerts' ? null
+    : await fetchFeedProxyFallback(feed, { params: buildFeedProxyFallbackParams(feed) });
   const proxyUsable = isRssFeed
     ? isUsableRssSnapshot(proxyFallback)
     : isUsableJsonSnapshot(proxyFallback, feed);
@@ -837,7 +886,7 @@ async function buildFeedPayload(feed) {
     }
   } catch (error) {
     if (feed.id === 'gdacs-alerts') {
-      const machine = await fetchGdacsMachinePayload({});
+      const machine = await fetchGdacsPagesMachine();
       if (machine) return machine;
     }
     const fallback = await loadBestFallbackPayload(feed, { allowSeededJson: supportsSeededJsonFallback });
@@ -951,7 +1000,7 @@ async function buildFeedPayload(feed) {
 
   if (payload.error && isRssFeed) {
     if (feed.id === 'gdacs-alerts') {
-      const machine = await fetchGdacsMachinePayload({});
+      const machine = await fetchGdacsPagesMachine();
       if (machine) return machine;
     }
     const fallback = await fetchLiveFallback(feed.id);
