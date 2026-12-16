@@ -141,9 +141,9 @@ test('GDACS Pages accepts a fresh official Feed result and rejects cached or unt
   let direct;
   let response;
   const diagnostics = [];
-  const acquire = extract('../build_static_cache.mjs', ['async function fetchGdacsPagesMachine('], {
+  const acquire = extract('../build_static_cache.mjs', ['function normalizeContentType(', 'async function fetchGdacsPagesMachine('], {
     DEFAULT_FEED_PROXY_BASE: trustedBase, gdacsMachineFallback, gdacsMachineMime, gdacsMachineUrl: sourceUrl,
-    parseGdacsMachineBody, normalizeContentType: value => value?.split(';')[0].trim().toLowerCase(),
+    parseGdacsMachineBody,
     Date: { now: () => now }, Buffer,
     console: { info: line => diagnostics.push(JSON.parse(line)) },
     fetchGdacsMachinePayload: async options => {
@@ -168,7 +168,9 @@ test('GDACS Pages accepts a fresh official Feed result and rejects cached or unt
   assert.equal(diagnostics.length, 0, 'direct success does not touch the relay or its diagnostics');
 
   direct = null;
-  response = Response.json({ ...live, extraField: 'must not be published' });
+  response = Response.json({ ...live, extraField: 'must not be published' }, {
+    headers: { 'Content-Type': 'application/json; charset=utf-8' }
+  });
   const relay = await acquire();
   assert.equal(calls, 1);
   assert.equal(relay.body, live.body);
@@ -195,6 +197,7 @@ test('GDACS Pages accepts a fresh official Feed result and rejects cached or unt
     [Response.json({ ...live, httpStatus: 503 }), 'ineligible_response'],
     [Response.json(live, { status: 503 }), 'http_status'],
     [new Response('<html>private marker</html>'), 'invalid_response'],
+    [Response.json(live, { headers: { 'Content-Type': 'application/jsonp; charset=utf-8' } }), 'invalid_response'],
     [new Response('private marker', { headers: { 'content-type': 'application/json' } }), 'invalid_json'],
     [Response.json({ ...live, oversized: 'x'.repeat(2 * 1024 * 1024) }), 'body_cap'],
     [new DOMException('private marker', 'AbortError'), 'timeout'],
@@ -221,10 +224,12 @@ test('GDACS Feed and Pages fetching and browser mapping preserve distinct covera
     const context = {
       gdacsMachineMime, gdacsMachineFallback, gdacsMachineUrl: sourceUrl, parseGdacsMachineBody,
       DEFAULT_FEED_PROXY_BASE: 'https://fixture.invalid',
-      normalizeContentType: value => value?.split(';')[0].trim().toLowerCase(), Buffer,
+      Buffer,
       fetchWithTimeout: async (_url, _options, _timeout, consume) => {
         proxyRequests++;
-        return consume(mode.startsWith('relay') ? Response.json(relay) : new Response(null, { status: 503 }));
+        return consume(mode.startsWith('relay')
+          ? Response.json(relay, { headers: { 'Content-Type': 'application/json; charset=utf-8' } })
+          : new Response(null, { status: 503 }));
       },
       fetchGdacsMachinePayload: (options) => {
         assert.ok(options && typeof options === 'object', 'GDACS fallback must pass an options object');
@@ -259,7 +264,7 @@ test('GDACS Feed and Pages fetching and browser mapping preserve distinct covera
     };
     const acquire = surface === 'feed'
       ? extract('../../gcp/feed-proxy/server.js', ['async function fetchFeed('], context)
-      : extract('../build_static_cache.mjs', ['async function fetchGdacsPagesMachine(', 'async function buildFeedPayload('], context);
+      : extract('../build_static_cache.mjs', ['function normalizeContentType(', 'async function fetchGdacsPagesMachine(', 'async function buildFeedPayload('], context);
     const payload = await acquire(feed, { force: true });
     assert.equal(payload.contentType, gdacsMachineMime);
     assert.equal(verifyGdacsEnvelope(payload, surface, now).status, 'machine_fallback_verified');
