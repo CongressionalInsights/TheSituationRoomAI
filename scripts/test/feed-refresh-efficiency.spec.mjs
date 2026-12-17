@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import { createFeedManager } from '../../public/modules/feeds.js';
 
 const appSource = fs.readFileSync(new URL('../../public/app.js', import.meta.url), 'utf8');
@@ -530,6 +531,27 @@ test('GDACS static builder explicitly marks live-cache fallback stale without ch
     assert.equal(result.stale,id==='gdacs-alerts'?true:undefined);
   }));
 });
+
+test('GDACS static builder skips the generic Feed fallback and marks the seed stale', async () => {
+  const source = fs.readFileSync(new URL('../build_static_cache.mjs', import.meta.url), 'utf8');
+  const start = source.indexOf('async function loadBestFallbackPayload(');
+  const end = source.indexOf('\n}', start) + 2;
+  const feed = { id: 'gdacs-alerts', format: 'rss' };
+  const seed = { body: '<rss><channel><title>GDACS seed</title></channel></rss>' };
+  const loadFallback = runInNewContext(`${source.slice(start, end)}\nloadBestFallbackPayload`, {
+    fetchLiveFallback: async () => null,
+    buildFeedProxyFallbackParams: () => ({}),
+    fetchFeedProxyFallback: async () => assert.fail('GDACS must skip the generic Feed request'),
+    isUsableRssSnapshot: payload => payload === seed,
+    seededFeedFallbacks: new Map([[feed.id, seed]])
+  });
+
+  const result = await loadFallback(feed);
+  assert.equal(result.body, seed.body);
+  assert.equal(result.fallback, 'seed-cache');
+  assert.equal(result.stale, true);
+});
+
 for (const retry of ['failed','stale']) test(`GDACS retries retain explicit degradation after a successful cached response: ${retry}`, async (t) => {
   const f = fixture(t); f.feed.id = 'gdacs-alerts';
   f.helpers.fetchFeed = async () => f.result(f.feed, { stale: true, reuseBlocked: true, errorMessage: 'Cached GDACS data; primary freshness is unverified.' });
