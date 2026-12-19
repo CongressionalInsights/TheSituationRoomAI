@@ -1,0 +1,25 @@
+{
+  "generatedAt": "2026-12-19T14:08:47.642Z",
+  "source": "openai",
+  "text": "- **Politics and security:** Headlines report a U.S. troop-withdrawal threat over South Korea trade, comments on possible intervention in Cuba, and a Ukrainian attack near a Russian aviation plant.\n- **Domestic affairs and health:** Reports cover Mangione’s sentencing, congressional action on Epstein-file transparency, population declines in 17 states, and a measles outbreak nearing 10,000 cases.\n- **Business and technology:** Headlines cite U.S. blacklisting of foreign firms, scrutiny of Hertz’s AI vehicle scanners, and a reported vulnerability affecting Govee devices.\n\n*These are headline-based claims; the underlying reporting has not been independently verified.*",
+  "briefing": {
+    "policy": "terra-minimum-v1",
+    "requestedModel": "gpt-6.1-terra",
+    "requestedReasoningEffort": "none",
+    "maxOutputTokens": 1024,
+    "attempted": true,
+    "status": "completed",
+    "modelVerified": true,
+    "responseId": "resp_0b3fd0b157903f5e006b268ff0494087d2b83b011f4828ba7c",
+    "servedModel": "gpt-6.1-terra",
+    "responseStatus": "completed",
+    "servedReasoningEffort": "none",
+    "httpStatus": 200,
+    "reason": null,
+    "usage": {
+      "inputTokens": 1267,
+      "outputTokens": 134,
+      "reasoningTokens": 0
+    }
+  }
+}

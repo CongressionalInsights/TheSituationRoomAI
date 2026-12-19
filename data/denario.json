@@ -1,0 +1,122 @@
+{
+  "kind": "source-highlights",
+  "summary": "Source records for review. 9 records; 0 sources unavailable; 0 using fallback data.",
+  "coverage": [
+    {
+      "sourceId": "bbc-world",
+      "sourceName": "BBC World",
+      "ok": true,
+      "configured": true,
+      "count": 22,
+      "fetchedUrl": "https://feeds.bbci.co.uk/news/world/rss.xml",
+      "proxyUsed": null,
+      "fallbackUsed": false
+    },
+    {
+      "sourceId": "federal-register",
+      "sourceName": "Federal Register",
+      "ok": true,
+      "configured": true,
+      "count": 20,
+      "fetchedUrl": "https://www.federalregister.gov/api/v1/documents?format=json&per_page=20&order=newest",
+      "proxyUsed": null,
+      "fallbackUsed": false
+    },
+    {
+      "sourceId": "eonet-events",
+      "sourceName": "NASA EONET Events",
+      "ok": true,
+      "configured": true,
+      "count": 37,
+      "fetchedUrl": "https://eonet.gsfc.nasa.gov/api/v3/events?days=30&limit=200",
+      "proxyUsed": null,
+      "fallbackUsed": false
+    },
+    {
+      "sourceId": "arxiv-rss-ai",
+      "sourceName": "arXiv RSS (cs.AI)",
+      "ok": true,
+      "configured": true,
+      "count": 0,
+      "fetchedUrl": "https://rss.arxiv.org/rss/cs.AI",
+      "proxyUsed": null,
+      "fallbackUsed": false
+    }
+  ],
+  "warnings": [],
+  "items": [
+    {
+      "title": "Luigi Mangione sentenced to more than 35 years in prison for killing healthcare CEO",
+      "summary": "Before the sentence, Brian Thompson's family offered tearful testimony and Mangione gave a detailed apology in the targeted killing.",
+      "source": "BBC World",
+      "url": "https://www.bbc.co.uk/news/articles/ck1l00re22gyo?at_medium=RSS&at_campaign=rss",
+      "category": "news",
+      "publishedAt": 1797638094000
+    },
+    {
+      "title": "Dune apologises for costume designer's comments after China premiere cancelled",
+      "summary": "Cinemas in several Chinese cities have also pulled advance screenings.",
+      "source": "BBC World",
+      "url": "https://www.bbc.co.uk/news/articles/c6y80857zv9no?at_medium=RSS&at_campaign=rss",
+      "category": "news",
+      "publishedAt": 1797683878000
+    },
+    {
+      "title": "US says thousands of Somali refugees could be deported",
+      "summary": "The State Department claims Somali refugees present a \"persistent terrorist threat\" to the US.",
+      "source": "BBC World",
+      "url": "https://www.bbc.co.uk/news/articles/c60qjqldx1kxo?at_medium=RSS&at_campaign=rss",
+      "category": "news",
+      "publishedAt": 1797665243000
+    },
+    {
+      "title": "Removal of Needs-Based Refugee Act Assistance From the List of Public Income-Maintenance Payments in the Definition of a Public Assistance Household",
+      "summary": "We propose to revise our Supplemental Security Income (SSI) regulations to remove needs-based payments under the Refugee Act of 1980 (Refugee Act) from the list of public income-maintenance (PIM) payments under our definition of a Public Assistance (PA) household. We are proposing this change to our regulations due to: significant changes in Refugee Cash Assistance (RCA), which have created operational challenges for us when applying our PA household policy and increased the risk of improper ...",
+      "source": "Federal Register",
+      "url": "https://www.federalregister.gov/documents/2026/12/21/2026-26064/removal-of-needs-based-refugee-act-assistance-from-the-list-of-public-income-maintenance-payments-in",
+      "category": "gov",
+      "publishedAt": 1797811200000
+    },
+    {
+      "title": "1675 MHz and 2020 MHz Auction (1675-1695 MHz and 2020-2025 MHz)",
+      "summary": "In this document, the Federal Communications Commission (FCC or Commission) proposes rules that could lead to the auction of 25 megahertz of prime, mid-band spectrum in the 1675-1695 MHz and 2020- 2025 MHz bands, thereby harnessing the spectrum for advanced communications services, including flexible-use terrestrial networks, innovative direct-to-device operations, or a hybrid of both. This item expands on the Commission's 2019 Notice of Proposed Rulemaking proposing rules to reallocate the 1...",
+      "source": "Federal Register",
+      "url": "https://www.federalregister.gov/documents/2026/12/21/2026-25976/1675-mhz-and-2020-mhz-auction-1675-1695-mhz-and-2020-2025-mhz",
+      "category": "gov",
+      "publishedAt": 1797811200000
+    },
+    {
+      "title": "Unleashing Licensed Spectrum for Direct-to-Device; Single Network Future: Supplemental Coverage From Space",
+      "summary": "In this document, the Federal Communications Commission (Commission) proposes to modernize rules for direct-to-device (D2D) over licensed spectrum. The proposals would update the Supplemental Coverage from Space (SCS) framework and harmonize SCS and Mobile Satellite Spectrum (MSS) rules. This Notice of Proposed Rulemaking (NPRM) proposes to make additional spectrum available for SCS and to introduce operational flexibility by eliminating burdensome SCS requirements. The NPRM maintains existin...",
+      "source": "Federal Register",
+      "url": "https://www.federalregister.gov/documents/2026/12/21/2026-25973/unleashing-licensed-spectrum-for-direct-to-device-single-network-future-supplemental-coverage-from",
+      "category": "gov",
+      "publishedAt": 1797811200000
+    },
+    {
+      "title": "Prescribed Fire TPR Texas Point RX, Jefferson, Texas",
+      "summary": "Wildfires • Magnitude 2166 acres",
+      "source": "NASA EONET Events",
+      "url": "https://eonet.gsfc.nasa.gov/api/v3/events/EONET_27297",
+      "category": "disaster",
+      "publishedAt": 1797352200000
+    },
+    {
+      "title": "Prescribed Fire TXBRR-HFR-FY26-RX-Austin Bayou, Brazoria, Texas",
+      "summary": "Wildfires • Magnitude 4739 acres",
+      "source": "NASA EONET Events",
+      "url": "https://eonet.gsfc.nasa.gov/api/v3/events/EONET_27298",
+      "category": "disaster",
+      "publishedAt": 1797342540000
+    },
+    {
+      "title": "Prescribed Fire BRR Brood Pond RX, Matagorda, Texas",
+      "summary": "Wildfires • Magnitude 917 acres",
+      "source": "NASA EONET Events",
+      "url": "https://eonet.gsfc.nasa.gov/api/v3/events/EONET_27299",
+      "category": "disaster",
+      "publishedAt": 1797342540000
+    }
+  ],
+  "generatedAt": "2026-12-19T14:09:21.111Z"
+}
