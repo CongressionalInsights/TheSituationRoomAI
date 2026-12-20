@@ -562,3 +562,39 @@ for (const retry of ['failed','stale']) test(`GDACS retries retain explicit degr
   assert.equal(f.state.feedStatus[f.feed.id].fetchedAt,fixture.now);
   assert.equal(f.state.feedStatus[f.feed.id].stale,true);
 });
+
+test('Feed Health links only unavailable EIA series and clears each link on recovery', () => {
+  const ids = ['energy-eia', 'energy-eia-brent', 'energy-eia-ng'];
+  const state = { feeds: [], feedStatus: {} };
+  const detail = {
+    set textContent(value) { this.label = value; this.links = []; },
+    append(node) { this.links = node.links; },
+    removeAttribute(name) { delete this[name]; }
+  };
+  const document = { createElement: () => ({
+    links: [],
+    append(node) { if (node.href) this.links.push(node); }
+  }) };
+  const elements = { signalHealthDetail: detail, signalHealthChip: { classList: { add() {}, remove() {} } } };
+  const render = runInNewContext(
+    appSource.slice(appSource.indexOf('function renderSignalFeedHealth('), appSource.indexOf('function buildNewsItems('))
+      + '\nrenderSignalFeedHealth', { state, elements, document, criticalFeedIds: ids });
+  render();
+  assert.deepEqual(detail.links, []);
+  for (const id of ids) state.feedStatus[id] = { error: 'server_proxy_unavailable' };
+  render();
+  assert.match(detail.label, /Degraded/);
+  assert.deepEqual(detail.links.map(link => link.href), [
+    'https://www.eia.gov/dnav/pet/hist/RWTCd.htm',
+    'https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=PET&s=RBRTE&f=W',
+    'https://www.eia.gov/dnav/ng/hist/rngwhhdW.htm'
+  ]);
+  state.feedStatus[ids[0]] = { stale: true };
+  state.feedStatus[ids[1]] = {};
+  render();
+  assert.deepEqual(detail.links.map(link => link.textContent), ['Henry Hub weekly']);
+  state.feedStatus = {};
+  render();
+  assert.deepEqual(detail.links, []);
+  assert.equal(elements.signalHealthChip.textContent, 'Feed Health: Healthy');
+});

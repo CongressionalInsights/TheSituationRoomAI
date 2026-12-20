@@ -8283,6 +8283,26 @@ function renderSignalFeedHealth() {
     const suffix = count > 3 ? ` +${count - 3} more` : '';
     elements.signalHealthDetail.textContent = `Degraded: ${shown}${suffix}`;
     elements.signalHealthDetail.title = degradedNames.join(', ');
+    const histories = [
+      ['energy-eia', 'WTI daily', 'pet/hist/RWTCd.htm'],
+      ['energy-eia-brent', 'Brent weekly', 'pet/hist/LeafHandler.ashx?n=PET&s=RBRTE&f=W'],
+      ['energy-eia-ng', 'Henry Hub weekly', 'ng/hist/rngwhhdW.htm']
+    ];
+    const unavailable = histories.filter(([id]) => state.feedStatus[id]?.error);
+    if (unavailable.length) {
+      const links = document.createElement('div');
+      links.textContent = 'Live prices unavailable. View EIA history ';
+      unavailable.forEach(([, label, path], index) => {
+        const link = document.createElement('a');
+        link.href = 'https://www.eia.gov/dnav/' + path;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = label;
+        if (index) links.append(' · ');
+        links.append(link);
+      });
+      elements.signalHealthDetail.append(links);
+    }
   } else {
     elements.signalHealthDetail.textContent = '';
     elements.signalHealthDetail.removeAttribute('title');
