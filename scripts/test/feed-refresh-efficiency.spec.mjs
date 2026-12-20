@@ -581,6 +581,23 @@ test('Feed Health links only unavailable EIA series and clears each link on reco
       + '\nrenderSignalFeedHealth', { state, elements, document, criticalFeedIds: ids });
   render();
   assert.deepEqual(detail.links, []);
+  for (const [index, id] of ids.entries()) {
+    state.feedStatus[id] = { error: 'missing_server_key' };
+    render();
+    assert.equal(elements.signalHealthChip.textContent, 'Feed Health: Degraded (1)');
+    assert.equal(detail.links.length, 1);
+    assert.equal(detail.links[0].textContent, ['WTI daily', 'Brent weekly', 'Henry Hub weekly'][index]);
+    state.feedStatus[id] = { httpStatus: 200, error: null };
+    render();
+    assert.deepEqual(detail.links, []);
+    assert.equal(detail.label, '');
+  }
+  const chip = elements.signalHealthChip;
+  elements.signalHealthChip = null;
+  state.feedStatus[ids[0]] = { error: 'missing_server_key' };
+  render();
+  assert.equal(detail.links[0].textContent, 'WTI daily');
+  elements.signalHealthChip = chip;
   for (const id of ids) state.feedStatus[id] = { error: 'server_proxy_unavailable' };
   render();
   assert.match(detail.label, /Degraded/);

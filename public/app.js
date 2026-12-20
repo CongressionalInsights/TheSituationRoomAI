@@ -8265,47 +8265,49 @@ function renderSignals() {
 }
 
 function renderSignalFeedHealth() {
-  if (!elements.signalHealthChip) return;
+  const histories = [
+    ['energy-eia', 'WTI daily', 'pet/hist/RWTCd.htm'],
+    ['energy-eia-brent', 'Brent weekly', 'pet/hist/LeafHandler.ashx?n=PET&s=RBRTE&f=W'],
+    ['energy-eia-ng', 'Henry Hub weekly', 'ng/hist/rngwhhdW.htm']
+  ];
+  const unavailable = histories.filter(([id]) => state.feedStatus[id]?.error);
   const degradedNames = criticalFeedIds.filter((id) => {
     const status = state.feedStatus[id];
     if (!status) return false;
+    if (unavailable.some(([seriesId]) => seriesId === id)) return true;
     if (status.stale || status.feedHealthWarning) return true;
     return status.error && !['requires_key', 'requires_config', 'missing_server_key'].includes(status.error);
   }).map((id) => state.feedStatus[id].feedHealthWarning || state.feeds.find((feed) => feed.id === id)?.name || id);
 
   const count = degradedNames.length;
-  elements.signalHealthChip.textContent = count ? `Feed Health: Degraded (${count})` : 'Feed Health: Healthy';
-  elements.signalHealthChip.classList.add(count ? 'degraded' : 'healthy');
-  elements.signalHealthChip.classList.remove(count ? 'healthy' : 'degraded');
+  if (elements.signalHealthChip) {
+    elements.signalHealthChip.textContent = count ? `Feed Health: Degraded (${count})` : 'Feed Health: Healthy';
+    elements.signalHealthChip.classList.add(count ? 'degraded' : 'healthy');
+    elements.signalHealthChip.classList.remove(count ? 'healthy' : 'degraded');
+  }
   if (!elements.signalHealthDetail) return;
   if (count) {
     const shown = degradedNames.slice(0, 3).join(', ');
     const suffix = count > 3 ? ` +${count - 3} more` : '';
     elements.signalHealthDetail.textContent = `Degraded: ${shown}${suffix}`;
     elements.signalHealthDetail.title = degradedNames.join(', ');
-    const histories = [
-      ['energy-eia', 'WTI daily', 'pet/hist/RWTCd.htm'],
-      ['energy-eia-brent', 'Brent weekly', 'pet/hist/LeafHandler.ashx?n=PET&s=RBRTE&f=W'],
-      ['energy-eia-ng', 'Henry Hub weekly', 'ng/hist/rngwhhdW.htm']
-    ];
-    const unavailable = histories.filter(([id]) => state.feedStatus[id]?.error);
-    if (unavailable.length) {
-      const links = document.createElement('div');
-      links.textContent = 'Live prices unavailable. View EIA history ';
-      unavailable.forEach(([, label, path], index) => {
-        const link = document.createElement('a');
-        link.href = 'https://www.eia.gov/dnav/' + path;
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        link.textContent = label;
-        if (index) links.append(' · ');
-        links.append(link);
-      });
-      elements.signalHealthDetail.append(links);
-    }
   } else {
     elements.signalHealthDetail.textContent = '';
     elements.signalHealthDetail.removeAttribute('title');
+  }
+  if (unavailable.length) {
+    const links = document.createElement('div');
+    links.textContent = 'Live prices unavailable. View EIA history ';
+    unavailable.forEach(([, label, path], index) => {
+      const link = document.createElement('a');
+      link.href = 'https://www.eia.gov/dnav/' + path;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = label;
+      if (index) links.append(' · ');
+      links.append(link);
+    });
+    elements.signalHealthDetail.append(links);
   }
 }
 
