@@ -30,7 +30,7 @@ export function attachReports(map, path) {
   if (!toggle || !label) return;
   toggle.checked = false;
   const group = window.L.layerGroup();
-  let snapshot;
+  let generation = 0;
   let timer;
   function display(data) {
     group.clearLayers();
@@ -53,7 +53,7 @@ export function attachReports(map, path) {
     for (const rows of places.values()) {
       const {lat, lon} = rows[0];
       window.L.circleMarker([lat, lon], {radius: 7, color: '#f97316', fillOpacity: 0.65})
-        .bindPopup(() => popup(rows)).addTo(group);
+        .bindPopup(() => popup(rows), { className: 'gdelt-popup' }).addTo(group);
     }
     label.textContent = 'Sample · ' + data.batches.length + '/4 quarter-hours · collected ' +
       utc(data.batches[data.batches.length - 1]) + ' through ' +
@@ -65,26 +65,26 @@ export function attachReports(map, path) {
     timer = setTimeout(() => display(data), 180 * 60000 - age + 1);
   }
   toggle.addEventListener('change', async () => {
-    if (!toggle.checked) {
-      clearTimeout(timer);
-      group.remove();
-      label.textContent = '';
-      return;
-    }
+    const current = ++generation;
+    clearTimeout(timer);
+    group.remove();
+    group.clearLayers();
+    label.textContent = '';
+    if (!toggle.checked) return;
     label.textContent = 'Loading sample…';
     try {
-      snapshot ??= fetch(path, {credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(8000)})
-        .then(response => {
-          if (!response.ok) throw new Error();
-          return response.json();
-        });
-      const data = await snapshot;
-      if (!toggle.checked) return;
+      const response = await fetch(path, {
+        cache: 'no-store', credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(8000)
+      });
+      if (!response.ok) throw new Error();
+      const data = await response.json();
+      if (current !== generation) return;
       display(data);
       group.addTo(map);
     } catch {
+      if (current !== generation) return;
       group.clearLayers();
-      if (toggle.checked) label.textContent = 'Recent reports unavailable';
+      label.textContent = 'Recent reports unavailable';
     }
   });
 }

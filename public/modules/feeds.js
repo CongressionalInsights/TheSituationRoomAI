@@ -103,13 +103,17 @@ export function createFeedManager({ state, elements, helpers }) {
     const liveOverride = force && isStaticMode();
     const entries = await Promise.all((feeds || []).map(async (feed) => {
       const query = feed.supportsQuery ? translateQuery(feed, feed.defaultQuery || '') : undefined;
-      const live = !retry && (liveOverride || shouldFetchLiveInStatic(feed));
+      // Paused feeds must look up the same transport context as their manual check.
+      const paused = !feed.isCustom && manualOnly.has(feed.id);
+      const live = !retry && (paused
+        ? isStaticMode() && feed.keySource !== 'server'
+        : liveOverride || shouldFetchLiveInStatic(feed));
       return requestFeed(feed, query, force, live, async () => {
-        if (!feed.isCustom && manualOnly.has(feed.id) && (!force || retry)) {
+        if (paused && (!force || retry)) {
           return { feed, items: [], error: 'live_paused', feedHealthWarning: feed.name + ' automatic updates paused',
             errorMessage: 'Automatic updates paused. Use manual refresh to check this source.' };
         }
-        if (live && !(manualOnly.has(feed.id) && feed.keySource === "server")) {
+        if (live) {
           try {
             const result = await fetchCustomFeedDirect(feed, query);
             if (!result.error) return result;
@@ -142,7 +146,9 @@ export function createFeedManager({ state, elements, helpers }) {
         fetchedAt: result.fetchedAt,
         count: result.items.length,
         stale,
-        ...(result.feedHealthWarning ? { feedHealthWarning: result.feedHealthWarning } : {})
+        ...(result.feedHealthWarning ? { feedHealthWarning: result.feedHealthWarning }
+          : !result.feed.isCustom && manualOnly.has(result.feed.id) && !result.error
+            ? { feedHealthWarning: result.feed.name + ' manual check · automatic updates paused' } : {})
       };
     });
   };

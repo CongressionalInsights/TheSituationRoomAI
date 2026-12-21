@@ -2713,6 +2713,11 @@ a:focus-visible {
   z-index: 1;
 }
 
+/* Keep Leaflet report links above sibling overlays only while the popup is open. */
+#mapBase:has(.leaflet-popup.gdelt-popup) {
+  z-index: 10;
+}
+
 #mapCanvas {
   pointer-events: none;
   z-index: 2;
@@ -3227,7 +3232,7 @@ a:focus-visible {
   font-size: 12px;
   backdrop-filter: blur(6px);
   z-index: 6;
-  max-height: min(72vh, 560px);
+  max-height: min(72vh, 560px, calc(100% - 32px));
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
