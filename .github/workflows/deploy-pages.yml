@@ -63,6 +63,8 @@ jobs:
         # Previous 85s budget plus 12s for startup, 8s for retention, and 5s for cleanup.
         # The prior 110s budget plus two Rule waits increased from 6.5s to 14s.
         run: timeout 125s env -i PATH="$PATH" HOME="$HOME" GITHUB_SHA="$GITHUB_SHA" node scripts/build_texas_register_search.mjs
+      - name: Sample recent GDELT reports
+        run: timeout 55s env -i PATH="$PATH" python3 scripts/gdelt_snapshot.py
       - name: Build Denario insights
         run: node scripts/build_denario.mjs
       - name: Build frontend bundle

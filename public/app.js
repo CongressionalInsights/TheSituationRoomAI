@@ -1,3 +1,4 @@
+import { attachReports } from "./modules/gdelt-reports.js";
 import { GIBS_LAYERS, getGibsLayer, getGibsDateBounds, getGibsDefaultDate, storedGibsDate, findRecentGibsDate } from './modules/gibs-imagery.js';
 import { gdacsMachineMime, parseGdacsMachineBody } from './modules/gdacs-machine.js';
 import { apiFetch, apiJson, getAssetUrl, isStaticMode, getOpenAiProxy, getOpenSkyProxy, getAcledProxy, getMcpProxy } from './services/api.js';
@@ -12474,6 +12475,7 @@ function initMap() {
     attributionControl: true,
     worldCopyJump: true
   }).setView([state.location.lat, state.location.lon], 2);
+  attachReports(state.map, getAssetUrl("/data/gdelt-reports.json"));
 
   if (elements.mapLegend && window.L?.DomEvent) {
     window.L.DomEvent.disableScrollPropagation(elements.mapLegend);

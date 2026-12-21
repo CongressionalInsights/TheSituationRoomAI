@@ -98,13 +98,18 @@ export function createFeedManager({ state, elements, helpers }) {
     }
   };
 
+  const manualOnly = new Set(['energy-eia', 'energy-eia-brent', 'energy-eia-ng', 'gdelt-doc', 'gdelt-conflict-geo']);
   const fetchFeedBatch = async (feeds, force = false, retry = false) => {
     const liveOverride = force && isStaticMode();
     const entries = await Promise.all((feeds || []).map(async (feed) => {
       const query = feed.supportsQuery ? translateQuery(feed, feed.defaultQuery || '') : undefined;
       const live = !retry && (liveOverride || shouldFetchLiveInStatic(feed));
       return requestFeed(feed, query, force, live, async () => {
-        if (live) {
+        if (!feed.isCustom && manualOnly.has(feed.id) && (!force || retry)) {
+          return { feed, items: [], error: 'live_paused', feedHealthWarning: feed.name + ' automatic updates paused',
+            errorMessage: 'Automatic updates paused. Use manual refresh to check this source.' };
+        }
+        if (live && !(manualOnly.has(feed.id) && feed.keySource === "server")) {
           try {
             const result = await fetchCustomFeedDirect(feed, query);
             if (!result.error) return result;

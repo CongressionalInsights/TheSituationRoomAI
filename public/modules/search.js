@@ -109,7 +109,9 @@ export function initSearchUI({ state, elements, helpers }) {
 
     try {
       const normalizedQuery = query.toLowerCase();
-      const liveSearchFeeds = isStaticMode() && state.settings.liveSearch ? getLiveSearchFeeds() : [];
+      const liveSearchFeeds = isStaticMode() && state.settings.liveSearch
+        ? getLiveSearchFeeds().filter(feed => feed.id !== 'gdelt-doc' || scope === feed.id && !state.searchCategories.length)
+        : [];
       const runLiveSearch = async (feeds) => {
         if (!feeds.length) return [];
         const results = await Promise.all(feeds.map(async (feed) => {
@@ -187,6 +189,10 @@ export function initSearchUI({ state, elements, helpers }) {
       try {
         if (liveSearchFeeds.find((entry) => entry.id === feed.id)) {
           const result = await fetchCustomFeedDirect(feed, translated);
+          if (result.error && feed.id.startsWith('gdelt-')) {
+            showSearchResults([], feed.name + ' unavailable. Coverage unknown.');
+            return;
+          }
           const items = applySearchFilters(result.items || [])
             .filter((item) => matchesSearchQuery(item, normalizedQuery));
           const scopedItems = applyScopedStateFilter(items, feed.category === 'gov');
@@ -195,6 +201,10 @@ export function initSearchUI({ state, elements, helpers }) {
         } else {
           const requestParams = buildSearchStateParams(feed);
           const result = await fetchFeed(feed, translated, true, requestParams);
+          if (result.error && feed.id.startsWith('gdelt-')) {
+            showSearchResults([], feed.name + ' unavailable. Coverage unknown.');
+            return;
+          }
           const items = applySearchFilters(result.items || [])
             .filter((item) => matchesSearchQuery(item, normalizedQuery));
           const scopedItems = applyScopedStateFilter(items, feed.category === 'gov');

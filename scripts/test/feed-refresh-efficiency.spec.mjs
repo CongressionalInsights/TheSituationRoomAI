@@ -615,3 +615,14 @@ test('Feed Health links only unavailable EIA series and clears each link on reco
   assert.deepEqual(detail.links, []);
   assert.equal(elements.signalHealthChip.textContent, 'Feed Health: Healthy');
 });
+for (const id of ['energy-eia','energy-eia-brent','energy-eia-ng','gdelt-doc','gdelt-conflict-geo']) {
+  test(id + ' stays visible as paused until manual check', async t => {
+    const { manager, feed, calls, state } = fixture(t);
+    feed.id = id;
+    await manager.refreshAll();
+    assert.equal(state.feedStatus[id].error,'live_paused');
+    assert.equal(calls.length,0);
+    await manager.refreshFeeds([id], {force:true});
+    assert.equal(calls.length,1);
+  });
+}
