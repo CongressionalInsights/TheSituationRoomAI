@@ -76,17 +76,22 @@ def build(now, fetch=download):
             r'^(\d+) ([a-fA-F0-9]{32}) https?://data\.gdeltproject\.org/gdeltv2/([0-9]{14})\.export\.CSV\.zip\r?$',
             manifest, re.M)
         anchor = datetime.strptime(latest, FMT).replace(tzinfo=timezone.utc)
-        check(anchor.minute % 15 == anchor.second == 0 and anchor <= now)
-        check(now - anchor <= timedelta(hours=3) and 0 < int(size) <= ZIP_LIMIT)
-    except (ValueError, subprocess.SubprocessError):
+        check(anchor.minute % 15 == anchor.second == 0)
+        check(-timedelta(minutes=15) < now - anchor <= timedelta(hours=3) and 0 < int(size) <= ZIP_LIMIT)
+    except (ValueError, subprocess.SubprocessError) as exc:
+        print("Manifest unavailable", type(exc).__name__, getattr(exc, "returncode", None))
         return result
+    # The publisher may name the open quarter by its end time. Do not
+    # fetch it or use it as evidence of freshness before that boundary.
+    if anchor > now:
+        anchor -= timedelta(minutes=15)
     seen = set()
     for i in range(4):
         stamp = (anchor - timedelta(minutes=15*i)).strftime(FMT)
         name = stamp + '.export.CSV'
         try:
             blob = fetch(name + '.zip', ZIP_LIMIT)
-            if not i:
+            if stamp == latest:
                 check(len(blob) == int(size) and hashlib.md5(blob).hexdigest() == digest.lower())
             data = unpack(blob, name)
             check(data and data.count('\n') <= 30000)
@@ -115,4 +120,7 @@ def build(now, fetch=download):
 if __name__ == '__main__':
     out = Path('public/data/gdelt-reports.json')
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(build(datetime.now(timezone.utc)), separators=(',', ':')))
+    snapshot = build(datetime.now(timezone.utc))
+    print('GDELT verified batches:', snapshot['batches'], 'gaps:', snapshot['gaps'],
+          'eligible rows:', len(snapshot['rows']))
+    out.write_text(json.dumps(snapshot, separators=(',', ':')))

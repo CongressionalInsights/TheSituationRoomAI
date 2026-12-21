@@ -55,8 +55,9 @@ export function attachReports(map, path) {
       window.L.circleMarker([lat, lon], {radius: 7, color: '#f97316', fillOpacity: 0.65})
         .bindPopup(() => popup(rows)).addTo(group);
     }
-    label.textContent = 'Sample · ' + data.batches.length + '/4 quarter-hours · latest ' +
-      newest + ' · event dates within 7 UTC days of build · ' + places.size + (places.size === 1 ? ' location' : ' locations') +
+    label.textContent = 'Sample · ' + data.batches.length + '/4 quarter-hours · collected ' +
+      utc(data.batches[data.batches.length - 1]) + ' through ' +
+      newest + ' · dates in the last 7 UTC calendar days at build · ' + places.size + (places.size === 1 ? ' location' : ' locations') +
       (data.gaps.length ? ' · missing ' + data.gaps.map(utc).join(', ') : '') +
       (data.dropped ? ' · excluded rows ' + data.dropped : '') +
       (data.truncated ? ' · capped at 500 reports' : '');
