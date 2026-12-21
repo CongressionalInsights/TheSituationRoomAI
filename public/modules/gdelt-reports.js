@@ -1,0 +1,89 @@
+const codes = {14: 'Protest', 18: 'Assault', 19: 'Fight', 20: 'Unconventional mass violence'};
+const utc = stamp => stamp.replace(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)00$/, '$1-$2-$3T$4:$5Z');
+
+function popup(rows) {
+  const root = document.createElement('div');
+  root.style.cssText = 'max-height:180px;overflow:auto';
+  root.textContent = 'GDELT coded reports · reports may overlap';
+  for (const r of rows) {
+    const line = document.createElement('p');
+    const area = ['2','5'].includes(r.precision) ? 'Region centroid' : 'Locality';
+    line.textContent = area + ' · ' + codes[r.code] + ' · event date ' + r.day +
+      ' · collected ' + utc(r.collected) + ' ';
+    const url = new URL(r.url);
+    if (['http:', 'https:'].includes(url.protocol) && !url.username && !url.password) {
+      const link = document.createElement('a');
+      link.href = url.href;
+      link.textContent = url.hostname;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      line.append(link);
+    }
+    root.append(line);
+  }
+  return root;
+}
+
+export function attachReports(map, path) {
+  const toggle = document.getElementById('gdeltReports');
+  const label = document.getElementById('gdeltCoverage');
+  if (!toggle || !label) return;
+  toggle.checked = false;
+  const group = window.L.layerGroup();
+  let snapshot;
+  let timer;
+  function display(data) {
+    group.clearLayers();
+    if (!data.batches.length) {
+      label.textContent = 'Unavailable · no verified batches';
+      return;
+    }
+    const newest = utc(data.batches[0]);
+    const age = Date.now() - Date.parse(newest);
+    if (!(age >= 0 && age <= 180 * 60000)) {
+      label.textContent = 'Stale or invalid · last collection ' + newest + ' · hidden';
+      return;
+    }
+    const places = new Map();
+    for (const row of data.rows) {
+      const key = row.lat + ',' + row.lon;
+      if (!places.has(key)) places.set(key, []);
+      places.get(key).push(row);
+    }
+    for (const rows of places.values()) {
+      const {lat, lon} = rows[0];
+      window.L.circleMarker([lat, lon], {radius: 7, color: '#f97316', fillOpacity: 0.65})
+        .bindPopup(() => popup(rows)).addTo(group);
+    }
+    label.textContent = 'Sample · ' + data.batches.length + '/4 quarter-hours · latest ' +
+      newest + ' · event dates within 7 UTC days of build · ' + places.size + (places.size === 1 ? ' location' : ' locations') +
+      (data.gaps.length ? ' · missing ' + data.gaps.map(utc).join(', ') : '') +
+      (data.dropped ? ' · excluded rows ' + data.dropped : '') +
+      (data.truncated ? ' · capped at 500 reports' : '');
+    clearTimeout(timer);
+    timer = setTimeout(() => display(data), 180 * 60000 - age + 1);
+  }
+  toggle.addEventListener('change', async () => {
+    if (!toggle.checked) {
+      clearTimeout(timer);
+      group.remove();
+      label.textContent = '';
+      return;
+    }
+    label.textContent = 'Loading sample…';
+    try {
+      snapshot ??= fetch(path, {credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(8000)})
+        .then(response => {
+          if (!response.ok) throw new Error();
+          return response.json();
+        });
+      const data = await snapshot;
+      if (!toggle.checked) return;
+      display(data);
+      group.addTo(map);
+    } catch {
+      group.clearLayers();
+      if (toggle.checked) label.textContent = 'Recent reports unavailable';
+    }
+  });
+}
