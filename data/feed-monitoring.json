@@ -848,13 +848,15 @@
       "docs": {
         "https://wwwnc.cdc.gov/travel/page/rss": [
           "e293b5588b81013d510b34e4e81b6c384c20ee97becee4f29545ecce8f6cb6bb",
-          "cea87092ea9b4497a96fef6cd20b29ccc6f9864cc4688b90b539ea36bfb216d1"
+          "cea87092ea9b4497a96fef6cd20b29ccc6f9864cc4688b90b539ea36bfb216d1",
+          "17c50036aa512f713ba2111df80b6abe3e42ea308ea49c38badda6e4a9bcf644"
         ]
       },
       "support": {
         "https://wwwnc.cdc.gov/travel/page/rss": [
           "e293b5588b81013d510b34e4e81b6c384c20ee97becee4f29545ecce8f6cb6bb",
-          "cea87092ea9b4497a96fef6cd20b29ccc6f9864cc4688b90b539ea36bfb216d1"
+          "cea87092ea9b4497a96fef6cd20b29ccc6f9864cc4688b90b539ea36bfb216d1",
+          "17c50036aa512f713ba2111df80b6abe3e42ea308ea49c38badda6e4a9bcf644"
         ]
       }
     }
@@ -963,7 +965,7 @@
     ],
     "acceptedSurfaceHashes": {
       "changelog": {
-        "https://raw.githubusercontent.com/LibraryOfCongress/api.congress.gov/main/ChangeLog.md": "d1a3b16c64f9cc195b5c8d97e4279cf49b4082ceb3805b70d39db800bb518ece"
+        "https://raw.githubusercontent.com/LibraryOfCongress/api.congress.gov/main/ChangeLog.md": "b97e43bb1cb27d4a4eccfaba2bdfe0d54897617f19d5b5be5a2d52473b603169"
       },
       "support": {
         "https://raw.githubusercontent.com/LibraryOfCongress/api.congress.gov/main/README.md": "ccb9cb02c600776548c7e54b7ecfadafe92107ed8a1b500dcf41bfac751df39d"
@@ -1001,7 +1003,7 @@
     ],
     "acceptedSurfaceHashes": {
       "changelog": {
-        "https://raw.githubusercontent.com/LibraryOfCongress/api.congress.gov/main/ChangeLog.md": "d1a3b16c64f9cc195b5c8d97e4279cf49b4082ceb3805b70d39db800bb518ece"
+        "https://raw.githubusercontent.com/LibraryOfCongress/api.congress.gov/main/ChangeLog.md": "b97e43bb1cb27d4a4eccfaba2bdfe0d54897617f19d5b5be5a2d52473b603169"
       },
       "support": {
         "https://raw.githubusercontent.com/LibraryOfCongress/api.congress.gov/main/README.md": "ccb9cb02c600776548c7e54b7ecfadafe92107ed8a1b500dcf41bfac751df39d"
