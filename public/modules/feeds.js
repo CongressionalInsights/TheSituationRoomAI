@@ -67,6 +67,9 @@ export function createFeedManager({ state, elements, helpers }) {
     }
     const pending = pendingRequests.get(feed.id);
     if (!force && pending?.context === context) return pending.promise;
+    // A passive refresh cannot supersede a manual failure with a synthetic pause.
+    if (!force && isManualOnly(feed) && protectedForce?.force && protectedForce.context === context
+        && protectedForce.result?.error && !protectedForce.result.items.length) return protectedForce;
     const prior = priorResults.get(feed.id);
     if (!force && prior?.context === context && canReuse(feed, prior.result)) return prior;
 
@@ -99,12 +102,13 @@ export function createFeedManager({ state, elements, helpers }) {
   };
 
   const manualOnly = new Set(['energy-eia', 'energy-eia-brent', 'energy-eia-ng', 'gdelt-doc', 'gdelt-conflict-geo']);
+  const isManualOnly = feed => !feed.isCustom && manualOnly.has(feed.id);
   const fetchFeedBatch = async (feeds, force = false, retry = false) => {
     const liveOverride = force && isStaticMode();
     const entries = await Promise.all((feeds || []).map(async (feed) => {
       const query = feed.supportsQuery ? translateQuery(feed, feed.defaultQuery || '') : undefined;
       // Paused feeds must look up the same transport context as their manual check.
-      const paused = !feed.isCustom && manualOnly.has(feed.id);
+      const paused = isManualOnly(feed);
       const live = !retry && (paused
         ? isStaticMode() && feed.keySource !== 'server'
         : liveOverride || shouldFetchLiveInStatic(feed));
@@ -147,7 +151,7 @@ export function createFeedManager({ state, elements, helpers }) {
         count: result.items.length,
         stale,
         ...(result.feedHealthWarning ? { feedHealthWarning: result.feedHealthWarning }
-          : !result.feed.isCustom && manualOnly.has(result.feed.id) && !result.error
+          : isManualOnly(result.feed) && !result.error
             ? { feedHealthWarning: result.feed.name + ' manual check · automatic updates paused' } : {})
       };
     });
@@ -294,7 +298,7 @@ export function createFeedManager({ state, elements, helpers }) {
 
   const retryFailedFeeds = async () => {
     if (state.retryingFeeds) return;
-    const failedFeeds = state.feeds.filter((feed) => state.feedStatus[feed.id]?.error === 'fetch_failed');
+    const failedFeeds = state.feeds.filter((feed) => !isManualOnly(feed) && state.feedStatus[feed.id]?.error === 'fetch_failed');
     if (!failedFeeds.length) return;
     state.retryingFeeds = true;
 
@@ -349,6 +353,7 @@ export function createFeedManager({ state, elements, helpers }) {
     const now = Date.now();
     if (now - state.lastStaleRetry < 2 * 60 * 1000) return;
     const staleFeeds = state.feeds.filter((feed) => {
+      if (isManualOnly(feed)) return false;
       const status = state.feedStatus[feed.id];
       if (!status || status.error) return false;
       if (isStaticMode() && feed.keySource === 'server') return false;

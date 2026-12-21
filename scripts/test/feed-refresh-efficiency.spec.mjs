@@ -656,3 +656,47 @@ for (const source of pausedFeeds) {
     });
   }
 }
+
+test('only Refresh Now forces a dashboard-wide refresh', () => {
+  assert.deepEqual(appSource.split('\n').filter(line => line.includes('refreshAll(true)')).map(line => line.trim()),
+    ["elements.refreshNow.addEventListener('click', () => refreshAll(true));"]);
+});
+
+for (const staticMode of [false, true]) {
+  test(`manual failure survives passive refresh and ordinary retries (static=${staticMode})`, async t => {
+    const f = fixture(t);
+    f.context.static = staticMode;
+    const eia = pausedFeeds.find(x => x.id === 'energy-eia');
+    f.state.feeds.push(eia);
+    const calls = [];
+    f.helpers.fetchFeed = f.helpers.fetchCustomFeedDirect = async feed => {
+      calls.push(feed.id);
+      return f.result(feed, { items: [], error: 'fetch_failed', errorMessage: 'upstream denied', httpStatus: 403 });
+    };
+    await f.manager.refreshAll(true);
+    const time = fixture.now;
+    f.advance(60000);
+    await f.manager.refreshAll();
+    assert.equal(f.state.feedStatus[eia.id].error, 'fetch_failed');
+    assert.equal(f.state.feedStatus[eia.id].errorMessage, 'upstream denied');
+    assert.equal(f.state.feedStatus[eia.id].fetchedAt, time);
+    assert.equal(calls.filter(x => x === eia.id).length, 1);
+    assert.ok(calls.filter(x => x === f.feed.id).length >= 4);
+    f.helpers.fetchFeed = async feed => f.result(feed);
+    await f.manager.refreshFeeds([eia.id], {force:true});
+    assert.equal(f.state.feedStatus[eia.id].error, null);
+  });
+
+  test(`stale retry skips manual-only feeds (static=${staticMode})`, async t => {
+    const f = fixture(t);
+    f.context.static = staticMode;
+    f.state.settings.superMonitor = true;
+    const gdelt = pausedFeeds.find(x => x.id === 'gdelt-doc');
+    f.state.feeds.push(gdelt);
+    for (const feed of f.state.feeds) f.state.feedStatus[feed.id] = { stale: true, fetchedAt: fixture.now };
+    f.advance(120 * 60000);
+    await f.manager.retryStaleFeeds([]);
+    assert.deepEqual(f.calls.map(x => x.id), [f.feed.id]);
+    assert.equal(f.state.feedStatus[gdelt.id].stale, true);
+  });
+}
