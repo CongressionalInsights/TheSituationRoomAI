@@ -2817,7 +2817,7 @@ function applyCustomFeedsJson() {
   buildCustomFeedList();
   buildFeedOptions();
   buildKeyManager();
-  refreshAll(true);
+  refreshAll();
   if (elements.customFeedJsonStatus) elements.customFeedJsonStatus.textContent = `Imported ${sanitized.length} feed${sanitized.length === 1 ? '' : 's'}.`;
 }
 
@@ -2893,7 +2893,7 @@ function buildCustomFeedList() {
       buildCustomFeedList();
       buildFeedOptions();
       buildKeyManager();
-      refreshAll(true);
+      refreshAll();
     });
     actions.appendChild(edit);
     actions.appendChild(remove);
@@ -13925,7 +13925,7 @@ function initEvents() {
       buildFeedOptions();
       buildKeyManager();
       toggleCustomFeedForm(false);
-      refreshAll(true);
+      refreshAll();
     });
   }
 
