@@ -56,6 +56,18 @@ class TestReports(unittest.TestCase):
         self.assertTrue(d['truncated'])
         self.assertEqual(len(d['rows']),500)
 
+    def test_open_quarter_is_not_fresh_evidence(self):
+        names = []
+        def fetch(name, cap):
+            names.append(name)
+            if name == 'lastupdate.txt':
+                return f'1 {"0"*32} http://data.gdeltproject.org/gdeltv2/20261221041500.export.CSV.zip'.encode()
+            return archive(name)
+        d = build(NOW, fetch)
+        self.assertEqual(len(names), 5)
+        self.assertEqual(d['batches'], ['20261221040000', '20261221034500',
+                                        '20261221033000', '20261221031500'])
+
     def test_manifest(self):
         for host,stamp in [('evil.example',LATEST),('data.gdeltproject.org',LATEST.replace('0400','0000'))]:
             def fetch(name,cap):
