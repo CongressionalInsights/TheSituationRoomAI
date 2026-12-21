@@ -315,6 +315,9 @@ async function buildArcgisFireFallback() {
     if (!items.length) return null;
     return {
       id: 'nasa-firms',
+      fallback: 'arcgis-hms-fire',
+      fallbackUsed: true,
+      proxyUsed: 'arcgis-hms-fire',
       fetchedAt: Date.now(),
       contentType: 'application/json',
       body: JSON.stringify({ items }),

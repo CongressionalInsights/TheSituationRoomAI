@@ -1330,7 +1330,13 @@ test('NASA FIRMS NOAA fallback ranks before the cap and preserves old or unknown
       fetchWithFallbacks: fetchFixture, fetchWithTimeout: fetchFixture
     };
     vm.runInNewContext(source.slice(start, source.indexOf('\n}', start) + 2) + '\nthis.build = buildArcgisFireFallback;', context);
-    const expected = JSON.parse((await context.build()).body).items;
+    const envelope = await context.build();
+    if (file !== 'gcp/mcp-proxy/server.js') {
+      assert.equal(envelope.fallback, 'arcgis-hms-fire', file);
+      assert.equal(envelope.fallbackUsed, true, file);
+      assert.equal(envelope.proxyUsed, 'arcgis-hms-fire', file);
+    }
+    const expected = JSON.parse(envelope.body).items;
     assert.equal(expected.length, 200, file);
     assert.equal(expected[0].publishedAt, Date.parse('2026-09-30T13:00:00Z'), file);
     assert.equal(expected[0].source, 'NOAA HMS', file);
