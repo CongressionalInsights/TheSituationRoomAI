@@ -68,6 +68,14 @@ def parse(line, stamp, now):
                 lat=lat, lon=lon, url=link, collected=stamp)
 
 
+def gap_category(exc):
+    if isinstance(exc, subprocess.TimeoutExpired):
+        return 'timeout'
+    if isinstance(exc, subprocess.CalledProcessError):
+        return {22: 'http', 28: 'timeout', 63: 'size_limit'}.get(exc.returncode, 'transport')
+    return 'data_rejected'
+
+
 def build(now, fetch=download):
     result = dict(asOf=now.isoformat(), batches=[], gaps=[], dropped=0, rows=[], truncated=False)
     try:
@@ -96,7 +104,8 @@ def build(now, fetch=download):
             data = unpack(blob, name)
             check(data and data.count('\n') <= 30000)
             check(any(len(line) <= 65536 and line.count('\t') == 60 and line.split('\t')[59] == stamp for line in data.split('\n')))
-        except (ValueError, subprocess.SubprocessError, zipfile.BadZipFile, NotImplementedError, zlib.error):
+        except (ValueError, subprocess.SubprocessError, zipfile.BadZipFile, NotImplementedError, zlib.error) as exc:
+            print('GDELT gap', stamp, gap_category(exc))
             result['gaps'].append(stamp)
             continue
         result['batches'].append(stamp)

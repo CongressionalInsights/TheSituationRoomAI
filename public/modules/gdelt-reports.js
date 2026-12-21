@@ -3,7 +3,7 @@ const utc = stamp => stamp.replace(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)00$/, '$1-$2
 
 function popup(rows) {
   const root = document.createElement('div');
-  root.style.cssText = 'max-height:180px;overflow:auto';
+  root.style.cssText = 'max-height:180px;overflow:auto;overflow-wrap:anywhere';
   root.textContent = 'GDELT coded reports · reports may overlap';
   for (const r of rows) {
     const line = document.createElement('p');
@@ -39,30 +39,45 @@ export function attachReports(map, path) {
       return;
     }
     const newest = utc(data.batches[0]);
-    const age = Date.now() - Date.parse(newest);
-    if (!(age >= 0 && age <= 180 * 60000)) {
+    const now = Date.now();
+    const ttl = 180 * 60000;
+    const visible = data.batches.filter(stamp => {
+      const age = now - Date.parse(utc(stamp));
+      return age >= 0 && age < ttl;
+    });
+    const hidden = data.batches.filter(stamp => !visible.includes(stamp));
+    if (!visible.length) {
       label.textContent = 'Stale or invalid · last collection ' + newest + ' · hidden';
       return;
     }
     const places = new Map();
     for (const row of data.rows) {
+      if (!visible.includes(row.collected)) continue;
       const key = row.lat + ',' + row.lon;
       if (!places.has(key)) places.set(key, []);
       places.get(key).push(row);
     }
     for (const rows of places.values()) {
       const {lat, lon} = rows[0];
-      window.L.circleMarker([lat, lon], {radius: 7, color: '#f97316', fillOpacity: 0.65})
-        .bindPopup(() => popup(rows), { className: 'gdelt-popup' }).addTo(group);
+      const marker = window.L.circleMarker([lat, lon], {radius: 7, color: '#f97316', fillOpacity: 0.65})
+        .addTo(group);
+      marker.bindPopup(() => {
+        // Leaflet measures content before adding its margins and auto-pan padding.
+        const width = map.getContainer().clientWidth;
+        marker.getPopup().options.maxWidth = Math.max(1, Math.min(300, width - 72));
+        return popup(rows);
+      }, { className: 'gdelt-popup', minWidth: 1 });
     }
-    label.textContent = 'Sample · ' + data.batches.length + '/4 quarter-hours · collected ' +
-      utc(data.batches[data.batches.length - 1]) + ' through ' +
-      newest + ' · dates in the last 7 UTC calendar days at build · ' + places.size + (places.size === 1 ? ' location' : ' locations') +
+    label.textContent = 'Sample · ' + visible.length + '/4 quarter-hours · collected ' +
+      utc(visible[visible.length - 1]) + ' through ' +
+      utc(visible[0]) + ' · dates in the last 7 UTC calendar days at build · ' + places.size + (places.size === 1 ? ' location' : ' locations') +
+      (hidden.length ? ' · stale or invalid, hidden ' + hidden.map(utc).join(', ') : '') +
       (data.gaps.length ? ' · missing ' + data.gaps.map(utc).join(', ') : '') +
       (data.dropped ? ' · excluded rows ' + data.dropped : '') +
       (data.truncated ? ' · capped at 500 reports' : '');
     clearTimeout(timer);
-    timer = setTimeout(() => display(data), 180 * 60000 - age + 1);
+    const expiry = Math.min(...visible.map(stamp => Date.parse(utc(stamp)) + ttl));
+    timer = setTimeout(() => display(data), Math.max(0, expiry - Date.now()));
   }
   toggle.addEventListener('change', async () => {
     const current = ++generation;

@@ -74,3 +74,9 @@ class TestReports(unittest.TestCase):
                 self.assertEqual(name,'lastupdate.txt')
                 return f'1 {"0"*32} https://{host}/gdeltv2/{stamp}'.encode()
             self.assertFalse(build(NOW,fetch)['batches'])
+
+    def test_gap_categories(self):
+        from scripts.gdelt_snapshot import gap_category
+        for code, category in [(22, 'http'), (28, 'timeout'), (63, 'size_limit'), (6, 'transport')]:
+            self.assertEqual(gap_category(subprocess.CalledProcessError(code, 'curl')), category)
+        self.assertEqual(gap_category(ValueError('private')), 'data_rejected')
