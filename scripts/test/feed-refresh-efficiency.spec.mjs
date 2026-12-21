@@ -626,3 +626,33 @@ for (const id of ['energy-eia','energy-eia-brent','energy-eia-ng','gdelt-doc','g
     assert.equal(calls.length,1);
   });
 }
+
+const pausedFeeds = JSON.parse(fs.readFileSync(new URL('../../data/feeds.json', import.meta.url))).feeds
+  .filter(feed => ['energy-eia', 'energy-eia-brent', 'energy-eia-ng', 'gdelt-doc', 'gdelt-conflict-geo'].includes(feed.id));
+for (const source of pausedFeeds) {
+  for (const staticMode of [true, false]) {
+    test(`manual ${source.id} survives automatic refresh until TTL (static=${staticMode})`, async t => {
+      const f = fixture(t);
+      f.state.feeds = [source];
+      f.context.static = staticMode;
+      let requests = 0;
+      f.helpers.fetchCustomFeedDirect = f.helpers.fetchFeed = async feed => {
+        requests++;
+        return f.result(feed);
+      };
+      await f.manager.refreshAll();
+      await f.manager.refreshFeeds([source.id], { force: true });
+      const timestamp = f.state.feedStatus[source.id].fetchedAt;
+      f.advance(60000);
+      await f.manager.refreshAll();
+      assert.equal(f.state.items.length, 1);
+      assert.equal(f.state.feedStatus[source.id].fetchedAt, timestamp);
+      assert.match(f.state.feedStatus[source.id].feedHealthWarning, /manual/i);
+      f.advance((source.ttlMinutes - 1) * 60000);
+      await f.manager.refreshAll();
+      assert.equal(f.state.items.length, 0);
+      assert.equal(f.state.feedStatus[source.id].error, 'live_paused');
+      assert.equal(requests, 1);
+    });
+  }
+}
