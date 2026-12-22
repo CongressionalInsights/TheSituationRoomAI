@@ -965,7 +965,7 @@
     ],
     "acceptedSurfaceHashes": {
       "changelog": {
-        "https://raw.githubusercontent.com/LibraryOfCongress/api.congress.gov/main/ChangeLog.md": "b97e43bb1cb27d4a4eccfaba2bdfe0d54897617f19d5b5be5a2d52473b603169"
+        "https://raw.githubusercontent.com/LibraryOfCongress/api.congress.gov/main/ChangeLog.md": "4ddb87422d0e9a45b5d85bb025b1d1d14ed629b645ea1f0b1301ed6c6f2c2dbc"
       },
       "support": {
         "https://raw.githubusercontent.com/LibraryOfCongress/api.congress.gov/main/README.md": "ccb9cb02c600776548c7e54b7ecfadafe92107ed8a1b500dcf41bfac751df39d"
@@ -1003,7 +1003,7 @@
     ],
     "acceptedSurfaceHashes": {
       "changelog": {
-        "https://raw.githubusercontent.com/LibraryOfCongress/api.congress.gov/main/ChangeLog.md": "b97e43bb1cb27d4a4eccfaba2bdfe0d54897617f19d5b5be5a2d52473b603169"
+        "https://raw.githubusercontent.com/LibraryOfCongress/api.congress.gov/main/ChangeLog.md": "4ddb87422d0e9a45b5d85bb025b1d1d14ed629b645ea1f0b1301ed6c6f2c2dbc"
       },
       "support": {
         "https://raw.githubusercontent.com/LibraryOfCongress/api.congress.gov/main/README.md": "ccb9cb02c600776548c7e54b7ecfadafe92107ed8a1b500dcf41bfac751df39d"
@@ -1019,6 +1019,11 @@
     "changelogUrl": null,
     "statusUrl": null,
     "supportUrl": "https://docs.openaq.org/using-the-api/rate-limits",
+    "acceptedSurfaceHashes": {
+      "support": {
+        "https://docs.openaq.org/using-the-api/rate-limits": "847e49e7f50acbaf9b3d636ea94e1d321bf04f7ae7cf742513dbdd79bc1fa862"
+      }
+    },
     "freshnessWindowMinutes": 180,
     "sampleParams": {},
     "invariants": [
