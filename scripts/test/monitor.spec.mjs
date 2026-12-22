@@ -3660,6 +3660,7 @@ test('documentation watch pins stable provider surfaces without accepting unknow
   const feeds = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'data', 'feeds.json'), 'utf8'));
   const monitoring = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'data', 'feed-monitoring.json'), 'utf8'));
   const ids = [
+    'openaq-api',
     'cdc-travel-notices',
     'cisa-kev',
     'congress-api',
@@ -3677,6 +3678,7 @@ test('documentation watch pins stable provider surfaces without accepting unknow
   ));
   const surfaces = new Map(collectDocumentSurfaces(entries).map((surface) => [surface.key, surface]));
   const reviewed = {
+    'support:https://docs.openaq.org/using-the-api/rate-limits': '847e49e7f50acbaf9b3d636ea94e1d321bf04f7ae7cf742513dbdd79bc1fa862',
     'docs:https://wwwnc.cdc.gov/travel/page/rss': [
       'e293b5588b81013d510b34e4e81b6c384c20ee97becee4f29545ecce8f6cb6bb',
       'cea87092ea9b4497a96fef6cd20b29ccc6f9864cc4688b90b539ea36bfb216d1',
@@ -3688,7 +3690,7 @@ test('documentation watch pins stable provider surfaces without accepting unknow
       '17c50036aa512f713ba2111df80b6abe3e42ea308ea49c38badda6e4a9bcf644'
     ],
     'docs:https://raw.githubusercontent.com/cisagov/kev-data/develop/known_exploited_vulnerabilities_schema.json': 'b29ea416edde504c2aa9d17331dbe2cda47d0a32f0d4d3ed3a42ece786966774',
-    'changelog:https://raw.githubusercontent.com/LibraryOfCongress/api.congress.gov/main/ChangeLog.md': 'b97e43bb1cb27d4a4eccfaba2bdfe0d54897617f19d5b5be5a2d52473b603169',
+    'changelog:https://raw.githubusercontent.com/LibraryOfCongress/api.congress.gov/main/ChangeLog.md': '4ddb87422d0e9a45b5d85bb025b1d1d14ed629b645ea1f0b1301ed6c6f2c2dbc',
     'support:https://raw.githubusercontent.com/LibraryOfCongress/api.congress.gov/main/README.md': 'ccb9cb02c600776548c7e54b7ecfadafe92107ed8a1b500dcf41bfac751df39d',
     'docs:https://services.swpc.noaa.gov/text/scn/fy26-03/solar-wind-speed.json': 'bdba7f8f67fc652f56a323d73ee2d66a1e833b344532b19e8d3bb721f104c74e',
     'docs:https://services.swpc.noaa.gov/text/scn/fy22-kp/10-102_planetary_k_index_1m_sample.json': '3887f823dbf795a7dd4c02c66a3917172b382ee12cba9b241e32212968a4911a'
@@ -5657,9 +5659,9 @@ test('SWPC product invariants preserve warnings for live wire-format failures', 
 });
 
 
-test('Congress additive committee-route changelog acknowledgement is exact and future contract changes still alert', async t => {
+test('Congress additive bill-list changelog acknowledgement is exact and future contract changes still alert', async t => {
   const url='https://raw.githubusercontent.com/LibraryOfCongress/api.congress.gov/main/ChangeLog.md';
-  const reviewed='b97e43bb1cb27d4a4eccfaba2bdfe0d54897617f19d5b5be5a2d52473b603169';
+  const reviewed='4ddb87422d0e9a45b5d85bb025b1d1d14ed629b645ea1f0b1301ed6c6f2c2dbc';
   const entries=['congress-api','congress-reports'].map(id=>{
     const entry=resolveMonitoringEntry(typedMonitorFeeds.find(feed=>feed.id===id),typedMonitorOverrides[id]);
     assert.equal(entry.acceptedSurfaceHashes.changelog[url],reviewed);
@@ -5668,7 +5670,7 @@ test('Congress additive committee-route changelog acknowledgement is exact and f
     return {...entry,docsUrl:null,supportUrl:null,statusUrl:null};
   });
   const [surface]=collectDocumentSurfaces(entries);assert.deepEqual(surface.acceptedHashes,[reviewed]);
-  // Milestone 68 lost only the UPCOMING heading prefix. Future edits still require review.
+  // Milestone 68 completed. Milestone 69 adds optional sorting and legislationUrl. Future edits still require review.
   let text='Future unreviewed authentication parameter required.',status=200,calls=0;
   t.mock.method(globalThis,'fetch',async actual=>{assert.equal(actual,url);calls++;return new Response(text,{status,headers:{'Content-Type':'text/plain'}});});
   for(const body of ['Future unreviewed authentication parameter required.','Unreviewed editorial change.']){
