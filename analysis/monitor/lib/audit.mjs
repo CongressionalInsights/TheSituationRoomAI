@@ -254,6 +254,7 @@ function parseBody(feed, payload) {
 }
 
 function findPrimaryItems(body, feed) {
+  if (feed?.id === 'congress-committees' && Array.isArray(body?.committees)) return body.committees;
   if (feed?.id === 'warspotting-losses') return Array.isArray(body?.losses) ? body.losses : [];
   if (Array.isArray(body)) return body;
   for (const path of PRIMARY_ARRAY_PATHS) {

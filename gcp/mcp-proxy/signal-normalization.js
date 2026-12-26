@@ -754,7 +754,8 @@ export function parseGenericJsonFeed(data, feed) {
         seenAt: parseGdeltSeenTime(entry.seendate), timeSemantics: 'seen', source: feed.name, category: feed.category }));
   }
 
-  return selectList(data).slice(0, 50).map((entry) => {
+  const entries = feed?.id === 'congress-committees' && Array.isArray(data?.committees) ? data.committees : selectList(data);
+  return entries.slice(0, 50).map((entry) => {
     if (typeof entry === 'string') {
       return {
         title: entry,
