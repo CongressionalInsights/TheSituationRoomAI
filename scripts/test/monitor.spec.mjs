@@ -5679,3 +5679,14 @@ test('Congress additive bill-list changelog acknowledgement is exact and future 
   }
   status=403;const [failed]=await watchDocumentation({entries});assert.equal(failed.hash,null);assert.equal(failed.acceptedBaseline,false);assert.equal(failed.classification.regressionClass,'docs-fetch-failed');assert.equal(calls,3);
 });
+
+test('Congress committee counts use the returned directory rows, not the pagination total', () => {
+  const count = (committees, id = 'congress-committees') => summarizeProxyPayload({ id, format: 'json' }, {
+    httpStatus: 200, contentType: 'application/json', body: JSON.stringify({ committees, pagination: { count: 200 } })
+  }).rawItemCount;
+  const rows = Array.from({ length: 20 }, (_, i) => ({ name: 'Committee ' + i }));
+  assert.equal(count(rows), 20);
+  assert.equal(count([]), 0);
+  assert.equal(count({}), 0);
+  assert.equal(count(rows, 'congress-committee-meetings'), 0);
+});

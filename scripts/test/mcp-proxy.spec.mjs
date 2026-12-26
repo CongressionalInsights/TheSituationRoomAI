@@ -2465,3 +2465,16 @@ test('money.flows MCP schema, text and discovery expose bounded FEC continuation
   assert.deepEqual(employerSecond.structuredContent.items.map(item => item.sourceId), ['2']);
   assert.equal(requests, 8);
 });
+
+test('Congress committee directory maps names and actual update times only for its own feed', () => {
+  const feed = { id: 'congress-committees', name: 'Congress.gov Committees', format: 'json', category: 'gov' };
+  const row = { name: 'Committee on Agriculture', updateDate: '2026-10-07T18:23:20Z', url: 'https://api.congress.gov/v3/committee/house/hsag00' };
+  const body = JSON.stringify({ committees: [row], pagination: { count: 200 } });
+  const items = normalizeJsonSignals(body, feed);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].title, row.name);
+  assert.equal(items[0].url, row.url);
+  assert.equal(items[0].publishedAt, Date.parse(row.updateDate));
+  assert.deepEqual(normalizeJsonSignals(body, { ...feed, id: 'congress-committee-meetings' }), []);
+  assert.deepEqual(normalizeJsonSignals('{"committees":[]}', feed), []);
+});
