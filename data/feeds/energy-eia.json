@@ -1,0 +1,6 @@
+{
+  "id": "energy-eia",
+  "fetchedAt": 1798304774869,
+  "error": "server_proxy_unavailable",
+  "message": "Server-side EIA proxy unavailable; no client-side fallback is permitted."
+}

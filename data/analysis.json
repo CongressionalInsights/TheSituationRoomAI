@@ -1,0 +1,25 @@
+{
+  "generatedAt": "2026-12-26T17:07:24.613Z",
+  "source": "openai",
+  "text": "- **Security:** Russian strikes hit Ukraine after a holiday ceasefire expired; both sides accuse the other of violations. A U.S. warship was spotted off Cuba amid reported fears of a military strike. AP reports a Boko Haram raid killed 56 Chadian soldiers.\n\n- **Domestic:** Winter storms continue to disrupt holiday travel, including in Northern California. The CDC announced a strategy to regain U.S. measles elimination status as respiratory illnesses rise.\n\n- **Technology and trade:** A reported Nexi breach exposed card data from about 42,000 transactions, including some CVVs. China warned of countermeasures after Trump said he would sign a chip-export bill.",
+  "briefing": {
+    "policy": "terra-minimum-v1",
+    "requestedModel": "gpt-6.1-terra",
+    "requestedReasoningEffort": "none",
+    "maxOutputTokens": 1024,
+    "attempted": true,
+    "status": "completed",
+    "modelVerified": true,
+    "responseId": "resp_0a4e3fee09b99ecc006b2ff44d2cec87d2b00c7fa2781f6c34",
+    "servedModel": "gpt-6.1-terra",
+    "responseStatus": "completed",
+    "servedReasoningEffort": "none",
+    "httpStatus": 200,
+    "reason": null,
+    "usage": {
+      "inputTokens": 1265,
+      "outputTokens": 138,
+      "reasoningTokens": 0
+    }
+  }
+}
