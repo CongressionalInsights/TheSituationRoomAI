@@ -1059,6 +1059,18 @@ export async function auditEntry(entry, options) {
     if (alert) alerts.push(alert);
   }
 
+  if (['nws-alerts', 'noaa-incidentnews'].includes(entry.id)
+    && (rawSummary.error || rawSummary.parseError || rawSummary.httpStatus !== 200
+      || (!rawSummary.rawItemCount && (proxySummary.rawItemCount || signalSummary.count)))) {
+    alerts.push(createAlert({
+      feedId: entry.id,
+      regressionClass: 'raw-verification-incomplete',
+      severity: 'warning',
+      message: 'MCP raw verification is incomplete. Check raw transport, parsing and row counts.',
+      metadata: { identity: 'raw-verification', rawItemCount: rawSummary.rawItemCount }
+    }));
+  }
+
   const gdacsMachineFallbackUsed = entry.id === 'gdacs-alerts' && proxySummary.directMachineFallback;
   const gdacsUpdateAgeMs = gdacsMachineFallbackUsed && proxySummary.newestTimestamp
     ? Date.now() - proxySummary.newestTimestamp : NaN;

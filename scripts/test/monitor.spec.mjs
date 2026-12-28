@@ -3337,6 +3337,9 @@ test('large unrelated MCP sources and tools retain the default response limit', 
   const { port } = server.address();
   const cases = [
     ['raw.fetch', 'other-json'],
+    ['raw.fetch', 'nws-alerts-extra'],
+    ['signals.list', 'noaa-incidentnews'],
+    ['raw.history', 'nws-alerts'],
     ['raw.fetch', 'arcgis-military-installations-other'],
     ['signals.list', 'arcgis-military-installations'],
     ['raw.history', 'arcgis-military-installations']
@@ -3377,7 +3380,7 @@ test('bounded raw MCP events retain the total response byte limit', async (t) =>
   t.after(() => new Promise((resolve) => server.close(resolve)));
 
   const { port } = server.address();
-  for (const sourceId of ['swpc-json', 'arcgis-military-installations']) {
+  for (const sourceId of ['swpc-json', 'arcgis-military-installations', 'nws-alerts', 'noaa-incidentnews']) {
     await t.test(sourceId, async () => {
       const before = requestCount;
       const result = await callMcpTool(
@@ -5719,4 +5722,38 @@ test('committee audit warns only for named raw rows missing from a successful si
     assert.equal((await run(options)).alerts.some(a => a.regressionClass === 'signal-normalization-unusable'), false);
   }
   assert.deepEqual((await run({ error: 'fetch_failed' })).alerts.map(a => a.regressionClass), ['signal-normalization-failed']);
+});
+
+test('NWS and NOAA raw audits read large events and surface incomplete verification', async t => {
+  for (const id of ['nws-alerts', 'noaa-incidentnews']) {
+    const entry = resolveMonitoringEntry(typedMonitorFeeds.find(feed => feed.id === id), typedMonitorOverrides[id]);
+    const csv = entry.format === 'csv';
+    const pad = 'x'.repeat(2 * 1024 * 1024);
+    const body = csv ? 'Name\n' + pad : JSON.stringify({ features: [{ properties: { headline: pad }, geometry: null }] });
+    let raw = { body, fallbackUsed: false };
+    const mock = t.mock.method(globalThis, 'fetch', async (url, options) => {
+      assert.equal(new URL(url).hostname, 'fixture.invalid');
+      if (new URL(url).pathname === '/api/feed') return Response.json({ body, httpStatus: 200 });
+      const request = JSON.parse(options.body);
+      const output = request.params.name === 'raw.fetch' ? raw : { items: [{ title: 'Fixture' }] };
+      const event = { jsonrpc: '2.0', id: request.id, result: { structuredContent: output } };
+      return new Response('data: ' + JSON.stringify(event) + '\n\n', { headers: { 'Content-Type': 'text/event-stream' } });
+    });
+    try {
+      const run = () => auditEntry(entry, { base: 'https://fixture.invalid', mcp: 'https://fixture.invalid/mcp', timeoutMs: 5000, includeStatic: false });
+      const incomplete = result => result.alerts.some(a => a.regressionClass === 'raw-verification-incomplete' && a.severity === 'warning');
+      const good = await run();
+      assert.equal(good.raw.rawItemCount, 1);
+      assert.equal(incomplete(good), false);
+      raw = { error: 'upstream_failure', httpStatus: 403 };
+      const failed = await run();
+      assert.equal(failed.raw.error, 'upstream_failure');
+      assert.equal(failed.raw.httpStatus, 403);
+      assert.equal(incomplete(failed), true);
+      raw = { body: csv ? 'Name' : '{"features":[]}' };
+      assert.equal(incomplete(await run()), true);
+    } finally {
+      mock.mock.restore();
+    }
+  }
 });
