@@ -21,7 +21,7 @@ test('MCP proxy pins audit-patched SDK parser and transitive overrides', () => {
   const lockfile = readJson('gcp', 'mcp-proxy', 'package-lock.json');
 
   assert.deepEqual(manifest.dependencies, {
-    '@modelcontextprotocol/sdk': '^1.32.2',
+    '@modelcontextprotocol/sdk': '^1.32.3',
     'fast-xml-parser': '^5.12.1',
     zod: '^4.6.7'
   });
@@ -39,7 +39,7 @@ test('MCP proxy pins audit-patched SDK parser and transitive overrides', () => {
 
   const lockedRoot = lockfile.packages[''];
   assert.deepEqual(lockedRoot.dependencies, manifest.dependencies);
-  assert.equal(lockfile.packages['node_modules/@modelcontextprotocol/sdk'].version, '1.32.2');
+  assert.equal(lockfile.packages['node_modules/@modelcontextprotocol/sdk'].version, '1.32.3');
   assert.equal(lockfile.packages['node_modules/fast-xml-parser'].version, '5.12.1');
   assert.equal(lockfile.packages['node_modules/zod'].version, '4.6.7');
 
