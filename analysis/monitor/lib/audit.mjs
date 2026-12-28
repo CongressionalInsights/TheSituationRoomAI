@@ -644,6 +644,18 @@ export function evaluateInvariant(name, context) {
           metadata: { identity: 'signals' }
         });
       }
+      if (entry.id === 'congress-committees' && !signalSummary.error && signalSummary.count === 0
+        && rawSummary.httpStatus === 200 && !rawSummary.error && !rawSummary.parseError
+        && Array.isArray(rawSummary.parsedBody?.committees)
+        && rawSummary.parsedBody.committees.some(row => typeof row?.name === 'string' && row.name.trim())) {
+        return createAlert({
+          feedId: entry.id,
+          regressionClass: 'signal-normalization-unusable',
+          severity: 'warning',
+          message: 'MCP raw returned named committees but signals returned none.',
+          metadata: { identity: 'committee-signals', rawItemCount: rawSummary.rawItemCount, signalCount: 0 }
+        });
+      }
       if (!signalSummary.error) {
         const typed = isTypedSeriesFeed(entry) ? inspectTypedSeriesSignals(entry, signalSummary, rawSummary, proxySummary) : null;
         if (typed && (typed.invalidCount || (typed.empty && typed.comparison.status !== 'unavailable'))) {

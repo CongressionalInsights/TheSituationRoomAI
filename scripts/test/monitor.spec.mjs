@@ -5690,3 +5690,33 @@ test('Congress committee counts use the returned directory rows, not the paginat
   assert.equal(count({}), 0);
   assert.equal(count(rows, 'congress-committee-meetings'), 0);
 });
+
+test('committee audit warns only for named raw rows missing from a successful signal response', async t => {
+  const directory = { committees: Array.from({ length: 20 }, (_, i) => ({ name: 'Committee ' + i })) };
+  const run = async ({ data = directory, items = [], id = 'congress-committees', rawStatus = 200, error } = {}) => {
+    const entry = resolveMonitoringEntry(typedMonitorFeeds.find(feed => feed.id === id), typedMonitorOverrides[id]);
+    const mock = t.mock.method(globalThis, 'fetch', async (url, options) => {
+      assert.equal(new URL(url).hostname, 'fixture.invalid');
+      if (new URL(url).pathname === '/api/feed') return Response.json({ body: JSON.stringify(data), httpStatus: 200 });
+      const request = JSON.parse(options.body);
+      const output = request.params.name === 'raw.fetch'
+        ? { data, httpStatus: rawStatus, fallbackUsed: false }
+        : { items, error, fallbackUsed: false };
+      return Response.json({ jsonrpc: '2.0', id: request.id, result: { structuredContent: output } });
+    });
+    try {
+      return await auditEntry(entry, { base: 'https://fixture.invalid', mcp: 'https://fixture.invalid/mcp', timeoutMs: 1000, includeStatic: false });
+    } finally {
+      mock.mock.restore();
+    }
+  };
+  const result = await run();
+  assert.equal(result.raw.rawItemCount, 20);
+  assert.equal(result.status, 'warning');
+  assert.deepEqual(result.alerts.map(a => a.regressionClass), ['signal-normalization-unusable']);
+  for (const options of [{ data: { committees: [] } }, { data: { committees: [{ name: ' ' }] } },
+    { items: [{ title: 'Committee 1' }] }, { id: 'congress-committee-meetings' }, { rawStatus: 403 }]) {
+    assert.equal((await run(options)).alerts.some(a => a.regressionClass === 'signal-normalization-unusable'), false);
+  }
+  assert.deepEqual((await run({ error: 'fetch_failed' })).alerts.map(a => a.regressionClass), ['signal-normalization-failed']);
+});
