@@ -5757,3 +5757,54 @@ test('NWS and NOAA raw audits read large events and surface incomplete verificat
     }
   }
 });
+
+test('GDELT DOC HTTP exceptions require exact failing surface and current supporting data', async t => {
+  const id = 'gdelt-doc';
+  const entry = resolveMonitoringEntry(typedMonitorFeeds.find(f => f.id === id), typedMonitorOverrides[id]);
+  const data = { articles: [{ title: 'News', seendate: new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z/, 'Z') }] };
+  const ok = { httpStatus: 200, body: JSON.stringify(data) };
+  const raw = { sourceId: id, data, fallbackUsed: true };
+  const signals = { items: [{ title: 'News', seenAt: Date.now() }] };
+  const fail = status => ({ error: 'fetch_failed', httpStatus: status, message: 'HTTP ' + status });
+  const check = async (feed, source, items, kind, info = false) => {
+    const mock = t.mock.method(globalThis, 'fetch', async (url, options) => {
+      assert.equal(new URL(url).hostname, 'fixture.invalid');
+      if (new URL(url).pathname === '/api/feed') return Response.json(feed);
+      const request = JSON.parse(options.body);
+      const output = request.params.name === 'raw.fetch' ? source : items;
+      return Response.json({ jsonrpc: '2.0', id: request.id, result: { structuredContent: output } });
+    });
+    try {
+      const report = await auditEntry(entry, { base: 'https://fixture.invalid', mcp: 'https://fixture.invalid/mcp', includeStatic: false });
+      const alert = report.alerts.find(a => a.regressionClass === kind);
+      assert.equal(alert.severity, info ? 'info' : 'warning', alert.message);
+      assert.equal(Boolean(alert.suppressNew), info);
+      if (!info) assert.equal(alert.knownQuirkId, undefined);
+      return alert;
+    } finally { mock.mock.restore(); }
+  };
+  const feed = 'feed-fetch-failed', signal = 'signal-normalization-failed';
+  const timeout = { error: 'fetch_failed', message: 'timeout' };
+  assert.equal((await check(timeout, fail(403), { items: [] }, feed)).message, 'timeout');
+  const error500 = { ...fail(500), error: 'http_500' };
+  await check(error500, raw, signals, feed, true);
+  await check(timeout, raw, signals, feed);
+  await check({ ...error500, httpStatus: 502 }, raw, signals, feed);
+  await check(error500, { ...raw, fallbackUsed: false }, signals, feed);
+  await check(error500, { ...raw, fallbackUsed: 'false' }, signals, feed);
+  await check(error500, { ...raw, fallbackUsed: false }, { ...signals, fallbackUsed: true }, feed, true);
+  await check(error500, fail(403), signals, feed);
+  for (const invalid of [{ stale: true }, { httpStatus: 503 }, { error: 'fetch_failed' }]) {
+    await check(error500, { ...raw, ...invalid }, signals, feed);
+    await check(error500, raw, { ...signals, ...invalid }, feed);
+    await check(ok, { ...raw, ...invalid }, fail(403), signal);
+  }
+  await check(error500, raw, { items: [] }, feed);
+  await check(error500, raw, { items: [{ seenAt: Date.now() - 181 * 60000 }] }, feed);
+  await check(ok, raw, fail(403), signal, true);
+  await check(ok, raw, timeout, signal);
+  await check(ok, raw, { ...fail(403), httpStatus: 429 }, signal);
+  await check(ok, fail(403), fail(403), signal);
+  await check({ ...ok, stale: true }, raw, fail(403), signal);
+  await check(ok, { ...raw, data: { articles: [] } }, fail(403), signal);
+});
