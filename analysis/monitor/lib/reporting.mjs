@@ -36,9 +36,27 @@ export function createAlert({
   };
 }
 
-export function applyKnownUpstreamQuirks(alert, quirks = []) {
+function matchesDocException(id, evidence) {
+  if (id !== 'gdelt-feed-http500-transient' && id !== 'gdelt-signals-http403-transient') return true;
+  if (!evidence) return false;
+  const { proxy, raw, signals, feedStatus, signalStatus, windowMinutes } = evidence;
+  const now = Date.now();
+  const current = row => !row.error && !row.stale && !row.parseError &&
+    Number.isFinite(row.newestTimestamp) && row.newestTimestamp <= now &&
+    now - row.newestTimestamp <= windowMinutes * 60000;
+  const usable = row => row?.httpStatus === 200 && row.rawItemCount > 0 && current(row);
+  if (!usable(raw)) return false;
+  if (id === 'gdelt-feed-http500-transient') {
+    return feedStatus === 500 && evidence.feedError === 'http_500' && signals?.count > 0 &&
+      current(signals) && evidence.fallback;
+  }
+  return signalStatus === 403 && evidence.signalError === 'fetch_failed' && usable(proxy);
+}
+
+export function applyKnownUpstreamQuirks(alert, quirks = [], evidence) {
   for (const quirk of quirks) {
     if (!quirk || quirk.regressionClass !== alert.regressionClass) continue;
+    if (alert.feedId === 'gdelt-doc' && !matchesDocException(quirk.id, evidence)) continue;
     if (quirk.messageIncludes && !String(alert.message || '').includes(quirk.messageIncludes)) continue;
     return {
       ...alert,

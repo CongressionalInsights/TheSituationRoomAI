@@ -1100,7 +1100,22 @@ export async function auditEntry(entry, options) {
   const staticAlert = compareStaticSnapshot(entry, signalSummary.count ? signalSummary : proxySummary, staticSummary);
   if (staticAlert) alerts.push(staticAlert);
 
-  const normalizedAlerts = dedupeAlerts(alerts.map((alert) => applyKnownUpstreamQuirks(alert, entry.knownUpstreamQuirks)));
+  // Keep upstream status separate from the HTTP status of the transport itself.
+  // Successful MCP tools can omit httpStatus. Reject explicit failure or
+  // staleness before summarization loses the original envelope flags.
+  const supportsDoc = result => result.ok === true && !result.error &&
+    !result.data?.error && !result.data?.stale &&
+    (result.data?.httpStatus === undefined || result.data.httpStatus === 200);
+  const docEvidence = entry.id === 'gdelt-doc' ? {
+    proxy: supportsDoc(proxyTransport) ? proxySummary : null,
+    raw: supportsDoc(rawResult) ? rawSummary : null,
+    signals: supportsDoc(signalResult) ? signalSummary : null,
+    feedError: proxySummary.error, signalError: signalSummary.error,
+    feedStatus: proxyTransport.data?.httpStatus, signalStatus: signalResult.data?.httpStatus,
+    fallback: rawResult.data?.fallbackUsed === true || signalResult.data?.fallbackUsed === true,
+    windowMinutes: entry.freshnessWindowMinutes
+  } : undefined;
+  const normalizedAlerts = dedupeAlerts(alerts.map((alert) => applyKnownUpstreamQuirks(alert, entry.knownUpstreamQuirks, docEvidence)));
   const status = normalizedAlerts.length
     ? normalizedAlerts[0].severity
     : 'ok';
