@@ -5808,3 +5808,24 @@ test('GDELT DOC HTTP exceptions require exact failing surface and current suppor
   await check({ ...ok, stale: true }, raw, fail(403), signal);
   await check(ok, { ...raw, data: { articles: [] } }, fail(403), signal);
 });
+
+test('DOC exceptions escalating on the same key notify once and stay visible on repeat', () => {
+  for (const [regressionClass, message, detail] of [
+    ['feed-fetch-failed', 'timeout', 'timeout'],
+    ['signal-normalization-failed', 'HTTP 403: <html>private body', 'HTTP 403']
+  ]) {
+    const warning = createAlert({ feedId: 'gdelt-doc', regressionClass, severity: 'warning', message });
+    const suppressed = { ...warning, severity: 'info', suppressNew: true };
+    const first = diffAlerts([warning], [suppressed]);
+    assert.deepEqual(first, { newAlerts: [warning], ongoingAlerts: [], resolvedAlerts: [] });
+    const repeat = diffAlerts([warning], [warning]);
+    assert.deepEqual(repeat, { newAlerts: [], ongoingAlerts: [warning], resolvedAlerts: [] });
+    for (const deltas of [first, repeat]) {
+      const md = buildMarkdownReport({ alerts: [warning], deltas });
+      assert.ok(md.includes('gdelt-doc: ' + detail));
+      assert.ok(!md.includes('private body'));
+    }
+    assert.equal(diffAlerts([suppressed], [warning]).newAlerts.length, 0);
+    assert.equal(diffAlerts([{ ...warning, feedId: 'other' }], [suppressed]).newAlerts.length, 0);
+  }
+});
