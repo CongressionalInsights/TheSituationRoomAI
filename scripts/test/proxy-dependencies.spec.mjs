@@ -11,9 +11,9 @@ test('ACLED proxy keeps an audit-patched adm-zip lockfile', () => {
   const manifest = readJson('gcp', 'acled-proxy', 'package.json');
   const lockfile = readJson('gcp', 'acled-proxy', 'package-lock.json');
 
-  assert.equal(manifest.dependencies['adm-zip'], '^0.6.1');
-  assert.equal(lockfile.packages[''].dependencies['adm-zip'], '^0.6.1');
-  assert.equal(lockfile.packages['node_modules/adm-zip'].version, '0.6.1');
+  assert.equal(manifest.dependencies['adm-zip'], '^0.6.3');
+  assert.equal(lockfile.packages[''].dependencies['adm-zip'], '^0.6.3');
+  assert.equal(lockfile.packages['node_modules/adm-zip'].version, '0.6.3');
 });
 
 test('MCP proxy pins audit-patched SDK parser and transitive overrides', () => {
@@ -22,15 +22,15 @@ test('MCP proxy pins audit-patched SDK parser and transitive overrides', () => {
 
   assert.deepEqual(manifest.dependencies, {
     '@modelcontextprotocol/sdk': '^1.32.3',
-    'fast-xml-parser': '^5.12.1',
+    'fast-xml-parser': '^5.12.2',
     zod: '^4.6.7'
   });
 
   assert.deepEqual(manifest.overrides, {
     '@hono/node-server': '2.1.13',
-    hono: '4.13.27',
+    hono: '4.13.28',
     'express-rate-limit': '8.7.6',
-    'ip-address': '10.7.7',
+    'ip-address': '10.7.8',
     'fast-uri': '3.1.9',
     qs: '6.17.2',
     'path-to-regexp': '8.4.2',
@@ -40,7 +40,7 @@ test('MCP proxy pins audit-patched SDK parser and transitive overrides', () => {
   const lockedRoot = lockfile.packages[''];
   assert.deepEqual(lockedRoot.dependencies, manifest.dependencies);
   assert.equal(lockfile.packages['node_modules/@modelcontextprotocol/sdk'].version, '1.32.3');
-  assert.equal(lockfile.packages['node_modules/fast-xml-parser'].version, '5.12.1');
+  assert.equal(lockfile.packages['node_modules/fast-xml-parser'].version, '5.12.2');
   assert.equal(lockfile.packages['node_modules/zod'].version, '4.6.7');
 
   for (const [name, version] of Object.entries(manifest.overrides)) {
@@ -53,8 +53,8 @@ test('State connector keeps XML parser dependency lockfile aligned', () => {
   const lockfile = readJson('gcp', 'state-connector', 'package-lock.json');
 
   assert.deepEqual(manifest.dependencies, {
-    'fast-xml-parser': '^5.12.1'
+    'fast-xml-parser': '^5.12.2'
   });
   assert.deepEqual(lockfile.packages[''].dependencies, manifest.dependencies);
-  assert.equal(lockfile.packages['node_modules/fast-xml-parser'].version, '5.12.1');
+  assert.equal(lockfile.packages['node_modules/fast-xml-parser'].version, '5.12.2');
 });
