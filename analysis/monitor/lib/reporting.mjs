@@ -84,6 +84,19 @@ export function dedupeAlerts(alerts = []) {
   });
 }
 
+function isDocWarning(alert) {
+  return alert.feedId === 'gdelt-doc' && alert.severity === 'warning' && !alert.suppressNew &&
+    ['feed-fetch-failed', 'signal-normalization-failed'].includes(alert.regressionClass);
+}
+
+function alertLine(alert) {
+  // Upstream HTTP errors can include an entire HTML response.
+  const detail = isDocWarning(alert)
+    ? /^(?:HTTP [1-5]\d{2}|timeout)\b/i.exec(alert.message)?.[0] || alert.regressionClass
+    : alert.message;
+  return `- [${alert.severity}] ${alert.feedId}: ${detail}`;
+}
+
 export function diffAlerts(currentAlerts = [], previousAlerts = []) {
   // Re-key saved age-based freshness alerts without rewriting historical evidence.
   const comparisonKey = (alert) => alert.regressionClass === 'freshness-window-exceeded' && !alert.docsHash
@@ -92,12 +105,14 @@ export function diffAlerts(currentAlerts = [], previousAlerts = []) {
   const previous = new Map(previousAlerts.map((alert) => [comparisonKey(alert), alert]));
   const current = new Map(currentAlerts.map((alert) => [comparisonKey(alert), alert]));
 
-  const newAlerts = currentAlerts.filter((alert) => {
-    if (alert.suppressNew && previous.has(comparisonKey(alert))) return false;
-    return !previous.has(comparisonKey(alert));
-  });
+  // Quirk notes and severity are applied after the stable key is built.
+  const isNew = alert => {
+    const prior = previous.get(comparisonKey(alert));
+    return !prior || (isDocWarning(alert) && prior.severity === 'info' && prior.suppressNew === true);
+  };
+  const newAlerts = currentAlerts.filter(isNew);
   const resolvedAlerts = previousAlerts.filter((alert) => !current.has(comparisonKey(alert)));
-  const ongoingAlerts = currentAlerts.filter((alert) => previous.has(comparisonKey(alert)));
+  const ongoingAlerts = currentAlerts.filter(alert => !isNew(alert));
 
   return {
     newAlerts,
@@ -143,10 +158,15 @@ export function buildMarkdownReport(report) {
   const newAlerts = deltas.newAlerts || [];
   if (newAlerts.length) {
     lines.push('## New Alerts');
-    newAlerts.slice(0, 10).forEach((alert) => {
-      lines.push(`- [${alert.severity}] ${alert.feedId}: ${alert.message}`);
+    newAlerts.filter((alert, index) => index < 10 || isDocWarning(alert)).forEach((alert) => {
+      lines.push(alertLine(alert));
     });
     lines.push('');
+  }
+
+  const ongoingDoc = (deltas.ongoingAlerts || []).filter(isDocWarning);
+  if (ongoingDoc.length) {
+    lines.push('## Ongoing GDELT DOC Alerts', ...ongoingDoc.map(alertLine), '');
   }
 
   const ongoingFreshness = (deltas.ongoingAlerts || [])
@@ -185,7 +205,9 @@ export function buildMarkdownReport(report) {
   if (report.moneyFlowResult) {
     lines.push('## Money-flow discovery audit', '', report.moneyFlowResult.note || 'Bounded discovery sample.', '');
     for (const [name, source] of Object.entries(report.moneyFlowResult.sources || {})) {
-      lines.push(`- ${name}: ${source.coverage?.status || 'unknown'}; ${source.returnedCount ?? 'unknown'} returned rows.`);
+      const acquired = name === 'fec' && source.coverage?.status === 'partial' && Number.isSafeInteger(source.count)
+        ? `${source.count} acquired before matching and deduplication, ` : '';
+      lines.push(`- ${name}: ${source.coverage?.status || 'unknown'}; ${acquired}${source.returnedCount ?? 'unknown'} returned rows.`);
     }
     lines.push('');
   }
