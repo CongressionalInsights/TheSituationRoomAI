@@ -5829,3 +5829,21 @@ test('DOC exceptions escalating on the same key notify once and stay visible on 
     assert.equal(diffAlerts([{ ...warning, feedId: 'other' }], [suppressed]).newAlerts.length, 0);
   }
 });
+
+test('new GDELT DOC warnings remain visible beyond the Markdown alert limit', () => {
+  const otherAlerts = Array.from({ length: 11 }, (_, index) => createAlert({
+    feedId: `other-feed-${index + 1}`,
+    regressionClass: 'feed-fetch-failed',
+    severity: 'warning',
+    message: 'timeout'
+  }));
+  const docWarning = createAlert({
+    feedId: 'gdelt-doc', regressionClass: 'feed-fetch-failed', severity: 'warning', message: 'timeout'
+  });
+  const newAlerts = [...otherAlerts, docWarning];
+  const md = buildMarkdownReport({ alerts: newAlerts, deltas: { newAlerts } });
+
+  assert.match(md, /^- \[warning\] gdelt-doc: timeout$/m);
+  assert.match(md, /^- \[warning\] other-feed-10: timeout$/m);
+  assert.doesNotMatch(md, /^- \[warning\] other-feed-11:/m);
+});
