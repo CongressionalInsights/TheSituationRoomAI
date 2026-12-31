@@ -1034,3 +1034,23 @@ test('money-flow audit preserves malformed HTTP and JSON-RPC failure details thr
     }
   }
 });
+
+test('FEC partial failure distinguishes acquired rows from the ranked sample and total failure', async () => {
+  const { buildMarkdownReport } = await import('../../analysis/monitor/lib/reporting.mjs');
+  const coverage = { status: 'partial', complete: false, reasons: ['fetch_failed', 'page_budget'] };
+  const inspect = (changes = {}) => inspectMoneyFlows({ ok: true, data: { items: [], sources: {
+    fec: { count: 400, returnedCount: 1, error: 'fetch_failed', coverage, ...changes }
+  } } });
+  const fecAlert = report => report.alerts.find(a => a.metadata.identity === 'fec');
+  const report = inspect();
+  const alert = fecAlert(report);
+  assert.equal(alert.regressionClass, 'money-flow-source-partial-failure');
+  assert.equal(alert.severity, 'warning');
+  assert.deepEqual(report.sources.fec.coverage.reasons, ['fetch_failed', 'page_budget']);
+  assert.match(buildMarkdownReport({ moneyFlowResult: report }), /400 acquired before matching and deduplication.*1 returned/);
+  assert.equal(fecAlert(inspect({ returnedCount: 0, count: 200 })).dedupeKey, alert.dedupeKey);
+  for (const changes of [{ count: 0 }, { coverage: { ...coverage, status: 'unavailable' } }]) {
+    assert.equal(fecAlert(inspect(changes)).regressionClass, 'money-flow-source-unavailable');
+  }
+  assert.equal(fecAlert(inspect({ error: null, coverage: { ...coverage, reasons: ['page_budget'] } })).severity, 'info');
+});

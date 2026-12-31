@@ -46,6 +46,10 @@ export function inspectMoneyFlows(response) {
     sources[name] = { count: source?.count ?? null, returnedCount: source?.returnedCount ?? null, coverage: coverage ?? null };
     if (!coverage || typeof coverage.complete !== 'boolean') {
       alert('money-flow-source-contract', `${name}: source coverage is missing.`, name);
+    } else if (name === 'fec' && source.error && coverage.status === 'partial' && !coverage.complete &&
+        Number.isSafeInteger(source.count) && source.count > 0) {
+      alert('money-flow-source-partial-failure',
+        'fec: partial acquisition with request failures. The ranked sample cannot establish total activity.', name);
     } else if (coverage.status === 'unavailable' || source.error) {
       alert('money-flow-source-unavailable', `${name}: acquisition unavailable or failed; not evidence of zero activity.`, name);
     } else if (!coverage.complete) {

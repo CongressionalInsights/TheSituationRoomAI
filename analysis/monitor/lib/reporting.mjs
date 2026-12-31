@@ -205,7 +205,9 @@ export function buildMarkdownReport(report) {
   if (report.moneyFlowResult) {
     lines.push('## Money-flow discovery audit', '', report.moneyFlowResult.note || 'Bounded discovery sample.', '');
     for (const [name, source] of Object.entries(report.moneyFlowResult.sources || {})) {
-      lines.push(`- ${name}: ${source.coverage?.status || 'unknown'}; ${source.returnedCount ?? 'unknown'} returned rows.`);
+      const acquired = name === 'fec' && source.coverage?.status === 'partial' && Number.isSafeInteger(source.count)
+        ? `${source.count} acquired before matching and deduplication, ` : '';
+      lines.push(`- ${name}: ${source.coverage?.status || 'unknown'}; ${acquired}${source.returnedCount ?? 'unknown'} returned rows.`);
     }
     lines.push('');
   }
