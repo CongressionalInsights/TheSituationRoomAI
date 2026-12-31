@@ -29,13 +29,13 @@ test('root runtime dependencies pin manifest and lockfile versions together', ()
 
   assert.deepEqual(manifest.dependencies, {
     '@modelcontextprotocol/sdk': '^1.32.3',
-    'fast-xml-parser': '^5.12.1',
+    'fast-xml-parser': '^5.12.2',
     zod: '^4.6.7'
   });
 
   assert.deepEqual(lockfile.packages[''].dependencies, manifest.dependencies);
   assert.equal(lockfile.packages['node_modules/@modelcontextprotocol/sdk'].version, '1.32.3');
-  assert.equal(lockfile.packages['node_modules/fast-xml-parser'].version, '5.12.1');
+  assert.equal(lockfile.packages['node_modules/fast-xml-parser'].version, '5.12.2');
   assert.equal(lockfile.packages['node_modules/zod'].version, '4.6.7');
 });
 
@@ -45,9 +45,9 @@ test('root keeps audit-patched transitive overrides and lockfile resolutions ali
 
   assert.deepEqual(manifest.overrides, {
     '@hono/node-server': '2.1.13',
-    hono: '4.13.27',
+    hono: '4.13.28',
     'express-rate-limit': '8.7.6',
-    'ip-address': '10.7.7',
+    'ip-address': '10.7.8',
     'fast-uri': '3.1.9',
     qs: '6.17.2',
     'path-to-regexp': '8.4.2',
