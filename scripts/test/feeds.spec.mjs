@@ -1853,3 +1853,24 @@ test('source highlights use explicit feeds and disclose partial coverage', async
   assert.notEqual(failed.status, 0);
   assert.equal(fs.readFileSync(outputPath, 'utf8'), output, 'failed refresh must not overwrite the prior artifact');
 });
+
+test('GovInfo browser accepts both collection and normalized Feed/Pages rows without refreshing dates', () => {
+  const js = fs.readFileSync('public/app.js', 'utf8');
+  const parse = vm.runInNewContext(js.slice(js.indexOf('function buildGovinfoSummaryUrl('), js.indexOf('async function fetchGovinfoDetail(')) + js.slice(js.indexOf('const parseGovinfoCollectionUpdate ='), js.indexOf('const parseCongressList =')) + '\nparseGovinfoCollectionUpdate');
+  const feed = { id: 'govinfo-api', category: 'gov' };
+  const id = 'CMR-L29-00203753', date = '2026-12-23T18:27:12Z';
+  const url = 'https://api.govinfo.gov/packages/' + id + '/summary';
+  for (const data of [
+    { items: [{ id, title: 'Report', summary: 'CMR', publishedAt: date, url }] },
+    { packages: [{ packageId: id, title: 'Report', docClass: 'CMR', dateIssued: '2026-09-30', lastModified: date, packageLink: url }] }
+  ]) {
+    const [row] = parse(data, feed);
+    assert.equal(row.packageId, id);
+    assert.equal(row.url, 'https://www.govinfo.gov/app/details/' + id);
+    assert.equal(row.apiUrl, url);
+    assert.equal(row.publishedAt, Date.parse(date));
+    assert.match(row.summary, /CMR/);
+  }
+  assert.equal(parse({ items: [{ id, publishedAt: 'invalid' }] }, feed)[0].publishedAt, null);
+  assert.equal(parse({ items: [] }, feed).length, 0);
+});

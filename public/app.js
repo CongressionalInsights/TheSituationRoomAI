@@ -4543,16 +4543,15 @@ const parseFederalRegister = (data, feed) => (data.results || []).map((doc) => {
 });
 
 const parseGovinfoCollectionUpdate = (data, feed) => {
-  const packages = Array.isArray(data?.packages) ? data.packages : [];
+  const packages = Array.isArray(data?.packages) ? data.packages
+    : Array.isArray(data?.items) ? data.items : [];
   if (!packages.length) return [];
   return packages.slice(0, 40).map((pkg) => {
-    const packageId = pkg.packageId || pkg.package_id || '';
+    const packageId = pkg.packageId || pkg.package_id || pkg.id || '';
     const detailsUrl = packageId ? `https://www.govinfo.gov/app/details/${packageId}` : '';
     const lastModified = pkg.lastModified || pkg.last_modified || '';
     const dateIssued = pkg.dateIssued || pkg.date_issued || '';
-    const publishedAt = lastModified
-      ? Date.parse(lastModified)
-      : (dateIssued ? Date.parse(dateIssued) : Date.now());
+    const publishedAt = Date.parse(lastModified || dateIssued || pkg.publishedAt || '');
     const summaryParts = [
       pkg.collectionCode ? `Collection: ${pkg.collectionCode}` : '',
       pkg.docClass ? `Class: ${pkg.docClass}` : '',
@@ -4571,13 +4570,13 @@ const parseGovinfoCollectionUpdate = (data, feed) => {
       title: pkg.title || packageId || 'GovInfo Package',
       url: detailsUrl,
       externalUrl: detailsUrl,
-      summary: summaryParts.join(' • '),
-      publishedAt: Number.isNaN(publishedAt) ? Date.now() : publishedAt,
+      summary: summaryParts.join(' • ') || pkg.summary || '',
+      publishedAt: Number.isNaN(publishedAt) ? null : publishedAt,
       source: 'GovInfo',
       category: feed.category,
       alertType: pkg.docClass || pkg.collectionCode || 'GovInfo',
       packageId,
-      apiUrl: pkg.packageLink || '',
+      apiUrl: pkg.packageLink || buildGovinfoSummaryUrl(packageId),
       detailTitle: pkg.title || packageId || 'GovInfo Package',
       detailFields
     };
@@ -7488,6 +7487,7 @@ function applyLanguageFilter(items) {
 }
 
 function itemTime(item, missing = 0) {
+  if (item.feedId === 'govinfo-api' && item.publishedAt === null) return 0;
   if (item.feedId === 'gdacs-alerts' && item.timeSemantics === 'updated') {
     return Number.isFinite(item.updatedAt) && item.updatedAt <= Date.now() ? item.updatedAt : 0;
   }
@@ -7501,7 +7501,7 @@ function formatItemSource(item, fallback = 'Source') {
 }
 
 function formatItemTime(item) {
-  if (item.feedId === 'foia-api' && item.publishedAt === null) return 'Record date unavailable';
+  if (['foia-api', 'govinfo-api'].includes(item.feedId) && item.publishedAt === null) return 'Record date unavailable';
   if (item.feedId !== 'gdacs-alerts' || item.timeSemantics !== 'updated') return toRelativeTime(item.publishedAt || Date.now());
   const stamp = itemTime(item);
   return stamp ? `Updated ${toRelativeTime(stamp)}` : 'Update time unavailable';
