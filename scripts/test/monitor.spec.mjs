@@ -3951,8 +3951,9 @@ test('Treasury documentation fixture binds the exact reviewed endpoint-count cha
   assert.equal(hashContent(previousText), observed.previousHash);
 });
 
-for (const count of [182, 184]) {
-  test(`Treasury documentation watch accepts only the exact reviewed ${count}-row body`, async (t) => {
+const treasury2027Hash = 'cd1aadfe26f94024b31c752f0f4c80f98d5236a27513a11e2532331413270ce0';
+for (const [count, year] of [[182, 2026], [184, 2026], [184, 2027]]) {
+  test(`Treasury documentation watch accepts only the exact reviewed ${count}-row body with ${year} footer`, async (t) => {
     const observed = parseFixture('treasury-docs-observed.json');
     const entry = resolveMonitoringEntry(
       typedMonitorFeeds.find((feed) => feed.id === 'treasury-debt'),
@@ -3962,10 +3963,10 @@ for (const count of [182, 184]) {
     assert.equal(entry.supportUrl, null);
     assert.equal(entry.enforceAcceptedSurfaceHashes, true);
     assert.deepEqual(entry.acceptedSurfaceHashes.docs[observed.sourceUrl], [
-      observed.previousHash, observed.observedHash
+      observed.previousHash, observed.observedHash, treasury2027Hash
     ]);
     assert.deepEqual(collectDocumentSurfaces([entry])[0].requiredMarkers, []);
-    const text = count === 184 ? observed.normalizedText
+    const text = count === 184 ? observed.normalizedText.replace('USAspending © 2026', `USAspending © ${year}`)
       : observed.normalizedText.replace(observed.observedCountLabel, observed.previousCountLabel);
     const requests = [];
     t.mock.method(globalThis, 'fetch', async (url) => {
@@ -3978,7 +3979,7 @@ for (const count of [182, 184]) {
     assert.equal(results.length, 1);
     const [result] = results;
     assert.equal(result.surfaceType, 'docs');
-    assert.equal(result.hash, count === 184 ? observed.observedHash : observed.previousHash);
+    assert.equal(result.hash, year === 2027 ? treasury2027Hash : count === 184 ? observed.observedHash : observed.previousHash);
     assert.equal(result.acceptedHashRequired, true);
     assert.equal(result.acceptedBaseline, true);
     assert.equal(result.changed, false);
@@ -3986,7 +3987,7 @@ for (const count of [182, 184]) {
   });
 }
 
-for (const scenario of ['method', 'authentication', 'endpoint', 'count', 'unknown', 'empty']) {
+for (const scenario of ['method', 'authentication', 'endpoint', 'count', 'footer', 'unknown', 'empty']) {
   test(`Treasury documentation watch keeps unreviewed ${scenario} evidence actionable on first and repeated observation`, async (t) => {
     const observed = parseFixture('treasury-docs-observed.json');
     const entry = resolveMonitoringEntry(
@@ -3998,6 +3999,7 @@ for (const scenario of ['method', 'authentication', 'endpoint', 'count', 'unknow
       authentication: (text) => text.replace('does not require a user account or registration for a token', 'requires a user account and registration for a token'),
       endpoint: (text) => text.replaceAll('v2/accounting/od/debt_to_penny', 'retired_debt_endpoint'),
       count: (text) => text.replace(observed.observedCountLabel, 'Showing 1 - 10 rows of 185 rows'),
+      footer: (text) => text.replace('USAspending © 2026', 'USAspending © 2028'),
       unknown: () => 'Unreviewed page revision.',
       empty: () => ''
     };
