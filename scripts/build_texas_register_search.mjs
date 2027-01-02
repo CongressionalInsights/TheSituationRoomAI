@@ -39,8 +39,8 @@ async function readSearch(browser, { start, end }, trace) {
       throw new Error('public navigation origin changed');
     }
     trace.phase('controls');
-    // The Appian form may populate after the initial HTML has loaded.
-    await page.getByRole('combobox').filter({ hasText: /^Rule$/ }).waitFor({ timeout: 14_000 });
+    // The Appian UI request took 35.5s after the HTML and scripts loaded.
+    await page.getByRole('combobox').filter({ hasText: /^Rule$/ }).waitFor({ timeout: 45_000 });
     for (const [index, date] of [start, end].entries()) {
       trace.phase(index ? 'calendar_to' : 'calendar_from');
       const field = page.getByLabel(index ? 'Issue Date To' : 'Issue Date From', { exact: true });
@@ -50,8 +50,8 @@ async function readSearch(browser, { start, end }, trace) {
         const heading = await page.locator('button[aria-label^="Select "]').first().getAttribute('aria-label');
         const firstVisible = Date.parse(heading?.replace(/^Select \w+, /, '').replace(/(\d)(?:st|nd|rd|th) /, '$1 ') ?? '');
         if (!Number.isFinite(firstVisible)) throw new Error('calendar month unknown');
-        const name = Date.parse(date + 'T00:00:00Z') < firstVisible ? 'PREVIOUS MONTH' : 'NEXT MONTH';
-        await page.getByRole('button', { name, exact: true }).click();
+        const name = Date.parse(date + 'T00:00:00Z') < firstVisible ? /^previous month$/i : /^next month$/i;
+        await page.getByRole('button', { name }).click();
       }
       await day.click();
       if (parseDate(await field.inputValue()) !== date) throw new Error('date selection mismatch');
@@ -128,3 +128,9 @@ await browser?.close();
 await mkdir(dirname(output), { recursive: true });
 await writeFile(output, JSON.stringify(envelope, null, 2) + '\n', { flag: 'wx' });
 console.log(JSON.stringify(envelope));
+// Annotate the standard Pages output only, never test or diagnostic files.
+if (!process.argv[2] && envelope.status !== 'available') {
+  console.warn('::warning::Texas Register issue unavailable. Check texas_register_search_trace for the failed phase.');
+} else if (!process.argv[2] && envelope.observationStatus === 'retained') {
+  console.warn('::warning::Texas Register search failed. Retaining the previous verified observation with its original expiry.');
+}
