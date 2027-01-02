@@ -180,22 +180,24 @@ test('Texas production entrypoint logs a bounded browser timeout and retains onl
 });
 
 test('Texas producer keeps Chrome startup and form readiness budgets separate', (t) => {
+  const now = new Date('2027-01-02T16:00:00Z');
   const window = searchWindow(now);
   const display = date => [date.slice(5, 7), date.slice(8), date.slice(0, 4)].join('/');
   const browserFixture = `
     const chromeStartupMs = 12000;
-    const ruleReadinessMs = 9366;
+    const ruleReadinessMs = 35500;
     const ruleControl = {
       filter: () => ruleControl,
       waitFor: async options => {
         if ((options?.timeout ?? 6500) <= ruleReadinessMs) {
           throw Object.assign(new Error('modeled form hydration exceeds wait'), { name: 'TimeoutError' });
         }
-        if (options.timeout !== 14000) throw new Error('unexpected form readiness budget');
+        if (options.timeout !== 45000) throw new Error('unexpected form readiness budget');
         globalThis.fixtureElapsedMs += ruleReadinessMs;
       }
     };
     const role = { filter: () => role, waitFor: async () => {}, click: async () => {}, count: async () => 1 };
+    let previous = false;
     const grid = { filter: () => grid, isVisible: async () => false,
       waitFor: async () => {}, evaluate: async () => ({ displayed: [${JSON.stringify(display(window.end))}], officialRowCount: 1 }) };
     const page = {
@@ -207,10 +209,25 @@ test('Texas producer keeps Chrome startup and form readiness budgets separate', 
         return { ok: () => true, status: () => 200 };
       },
       url: () => ${JSON.stringify(searchUrl)},
-      getByRole: name => name === 'combobox' ? ruleControl : role,
+      getByRole: (kind, { name } = {}) => {
+        if (kind === 'combobox') return ruleControl;
+        if (name === 'Select Friday, December 25th 2026') return {
+          count: async () => previous ? 1 : 0,
+          click: async () => { if (!previous) throw new Error('December not visible'); }
+        };
+        if (name instanceof RegExp) return { click: async () => {
+          if (!name.test('Previous Month') || name.test('Next Month') || name.test('Previous Month extra')) {
+            throw new Error('wrong month control');
+          }
+          previous = true;
+        } };
+        return role;
+      },
       getByLabel: label => ({ locator: () => ({ getByRole: () => role }),
         inputValue: async () => label === 'Issue Date From' ? ${JSON.stringify(display(window.start))} : ${JSON.stringify(display(window.end))} }),
-      locator: () => grid,
+      locator: selector => selector === 'table' ? grid : {
+        first: () => ({ getAttribute: async () => 'Select Sunday, December 27th 2026' })
+      },
       close: async () => {}
     };
     export const chromium = { launch: async options => {
@@ -235,7 +252,7 @@ test('Texas producer keeps Chrome startup and form readiness budgets separate', 
   assert.equal(trace.httpStatus, 200);
   assert.equal(trace.timingsMs.launch, 12000);
   assert.equal(trace.timingsMs.page_setup, 1500);
-  assert.equal(trace.timingsMs.controls, 9366);
+  assert.equal(trace.timingsMs.controls, 35500);
   assert.equal(report.status, 'available');
   assert.equal(report.issueDate, window.end);
   assert.equal(report.observationStatus, undefined);
@@ -255,8 +272,8 @@ test('Texas Pages watchdog covers two slow Rule waits and bounded retention', (t
       const advance = ms => globalThis.advanceFixtureClock(ms);
       const role = { count: async () => 1, click: async () => advance(1250) };
       const rule = { filter: () => rule, waitFor: async ({timeout}) => {
-        if (timeout !== 14000) throw new Error('unexpected Rule deadline');
-        advance(13900);
+        if (timeout !== 45000) throw new Error('unexpected Rule deadline');
+        advance(44900);
       } };
       let searches = 0;
       export const chromium = { launch: async ({timeout}) => {
@@ -319,21 +336,21 @@ test('Texas Pages watchdog covers two slow Rule waits and bounded retention', (t
       };`);
   };
 
-  assert.throws(() => reportFor(110, false), { status: 124 });
+  assert.throws(() => reportFor(125, false), { status: 124 });
   const fresh = reportFor(watchdogSeconds, false);
   assert.deepEqual(fresh.traces.map(trace => [trace.search, trace.timingsMs.controls, trace.outcome]),
-    [[1, 13900, 'completed'], [2, 13900, 'completed']]);
+    [[1, 44900, 'completed'], [2, 44900, 'completed']]);
   assert.equal(fresh.report.issueDate, window.end);
   assert.equal(fresh.report.latestProof, 'upper_bound_row');
   assert.equal(fresh.report.observationStatus, undefined);
 
   const retained = reportFor(watchdogSeconds, true);
   assert.deepEqual(retained.traces.map(trace => [trace.search, trace.timingsMs.controls, trace.outcome]),
-    [[1, 13900, 'completed'], [2, 13900, 'failed']]);
+    [[1, 44900, 'completed'], [2, 44900, 'failed']]);
   assert.equal(retained.report.observationStatus, 'retained');
   assert.equal(retained.report.issueDate, prior.issueDate);
   assert.equal(retained.report.observedAt, prior.observedAt);
   assert.equal(retained.report.sourceSha, prior.sourceSha);
   assert.equal(retained.report.acquisition.status, 'failed');
-  assert.equal(watchdogSeconds, 125);
+  assert.equal(watchdogSeconds, 187);
 });
