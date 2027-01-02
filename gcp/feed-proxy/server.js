@@ -592,12 +592,12 @@ function isJsonHtmlError(contentType = '', body = '') {
   return normalizeContentType(contentType).includes('html') || looksLikeHtmlDocument(body);
 }
 
-function hasUsableGdeltPayload(body = '') {
+function gdeltArticleCount(body = '') {
   try {
     const parsed = JSON.parse(body);
-    return Array.isArray(parsed?.articles) && parsed.articles.length > 0;
+    return Array.isArray(parsed?.articles) ? parsed.articles.length : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -881,7 +881,6 @@ function shouldPromotePublishedSnapshot(feed) {
     || feed?.id === 'federal-register-transport'
     || feed?.id === 'federal-register-ed'
     || feed?.id === 'fda-medwatch'
-    || feed?.id === 'gdelt-doc'
     || feed?.id === 'transport-opensky';
 }
 
@@ -1140,6 +1139,13 @@ async function fetchStateConnectorFeed(feed, mergedParams = {}, timeoutMs = FETC
 }
 
 async function fetchFeed(feed, { query, force = false, key, keyParam, keyHeader, params, onGuardianPrimary } = {}) {
+  // DOC supports only its top-level text query. Undeclared options would be
+  // dropped by mergeFeedParams or applied after the cache lookup.
+  if (feed.id === 'gdelt-doc' && (typeof (query ?? '') !== 'string' || key || keyParam || keyHeader
+    || Object.keys(sanitizeParamsObject(params)).length)) {
+    return { id: feed.id, httpStatus: 400, error: 'unsupported_doc_options', fallbackUsed: false,
+      message: 'GDELT DOC supports only a text query with the default one-day window.' };
+  }
   // Window params are not declared for this route; do not answer them with a narrower default.
   if (feed.id === 'gdelt-conflict-geo' && (/^(timespan|start|end|startdatetime|enddatetime)$/i.test(keyParam || '')
     || Object.keys(sanitizeParamsObject(params)).some(name => /^(timespan|start|end|startdatetime|enddatetime)$/i.test(name)))) {
@@ -1279,7 +1285,9 @@ async function fetchFeed(feed, { query, force = false, key, keyParam, keyHeader,
 
   const proxyList = Array.isArray(feed.proxy) ? feed.proxy : (feed.proxy ? [feed.proxy] : []);
   const isRssFeed = feed.format === 'rss';
-  const allowLiveFallback = canUseLiveFeedFallback(feed, isRssFeed);
+  // The published DOC sample covers only the catalog query and window.
+  const allowLiveFallback = canUseLiveFeedFallback(feed, isRssFeed)
+    && (feed.id !== 'gdelt-doc' || finalQuery === feed.defaultQuery);
   const isScopedStateLegislation = isStateLegislationScopedRequest(feed, mergedParams);
   if (feed.id === 'transport-opensky' && /opensky-network\.org/.test(applied.url)) {
     const token = await getOpenSkyToken();
@@ -1399,8 +1407,15 @@ async function fetchFeed(feed, { query, force = false, key, keyParam, keyHeader,
     if (feed.format === 'json' && responseOk && isJsonHtmlError(contentType, body)) {
       responseOk = false;
     }
-    if (feed.id === 'gdelt-doc' && responseOk && !hasUsableGdeltPayload(body)) {
-      responseOk = false;
+    if (feed.id === 'gdelt-doc' && responseOk) {
+      const count = gdeltArticleCount(body);
+      // A confirmed empty result supersedes any earlier sample for this query.
+      if (count === 0) {
+        if (cached && cache.get(cacheKey) === cached) cache.delete(cacheKey);
+        return { id: feed.id, fetchedAt: Date.now(), contentType, body, httpStatus: response.status,
+          error: 'invalid_response', message: 'GDELT returned no articles.', fallbackUsed: false };
+      }
+      responseOk = count !== null;
     }
     if (feed.id === 'nasa-firms' && responseOk && typeof body === 'string') {
       const payloadDiagnostic = {};
@@ -1582,10 +1597,11 @@ async function fetchFeed(feed, { query, force = false, key, keyParam, keyHeader,
     const machine = await fetchGdacsMachinePayload({ timeoutMs: Math.min(3500, gdacsMachineDeadline - Date.now()) });
     if (machine) return withGdacsPrimaryFailure(machine);
   }
-  if (payload.error && allowLiveFallback) {
+  if (payload.error && (allowLiveFallback || feed.id === 'gdelt-doc')) {
     if (isUsableStaleFeedPayload(feed, staleCache)) {
       return withGdacsPrimaryFailure(markStaleFeedPayload(feed, staleCache));
     }
+    if (!allowLiveFallback) return payload;
     const fallback = await staleSnapshot();
     if (fallback) {
       const fallbackPayload = withGdacsPrimaryFailure(markSnapshotFallback(feed, fallback));
@@ -1958,6 +1974,10 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 410, { id, error: 'source_retired', status: 'retired', available: false,
         message: 'TSR retired the Stooq integration; no replacement is active.', fallbackUsed: false }, origin);
     }
+    if (id === 'gdelt-doc' && [...Object.keys(body || {}), ...url.searchParams.keys()]
+      .some(name => /^(history|timespan|start|end|startdatetime|enddatetime)$/i.test(name))) {
+      return sendJson(res, 400, { id, error: 'unsupported_doc_options', httpStatus: 400, fallbackUsed: false }, origin);
+    }
     if (id === 'gdelt-conflict-geo' && [...Object.keys(body || {}), ...url.searchParams.keys()]
       .some(name => /^(timespan|start|end|startdatetime|enddatetime)$/i.test(name))) {
       return sendJson(res, 400, { id, error: 'unsupported_geo_window', httpStatus: 400, fallbackUsed: false,
@@ -2002,6 +2022,7 @@ const server = http.createServer(async (req, res) => {
         httpStatus: payload.httpStatus || null,
         elapsedMs: Date.now() - startedAt
       }));
+      if (id === 'gdelt-doc' && payload.error === 'unsupported_doc_options') return sendJson(res, 400, payload, origin);
       return sendJson(res, id === 'gdelt-conflict-geo' && payload.error === 'unsupported_geo_window' ? 400 : 200, withGuardianPrimary(payload), origin);
     } catch (error) {
       const message = error?.message || 'fetch failed';
