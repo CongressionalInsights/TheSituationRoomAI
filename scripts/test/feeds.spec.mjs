@@ -1727,7 +1727,7 @@ test('known published snapshots are not classified as stale live-cache failures'
   assert.match(source, /function markSnapshotFallback[\s\S]*shouldPromotePublishedSnapshot/);
   assert.match(source, /function markStaleFeedPayload[\s\S]*shouldPromotePublishedSnapshot/);
   assert.match(source, /shouldPromotePublishedSnapshot[\s\S]*fda-medwatch/);
-  assert.match(source, /shouldPromotePublishedSnapshot[\s\S]*gdelt-doc/);
+  assert.doesNotMatch(source.match(/function shouldPromotePublishedSnapshot[^}]+/)[0], /gdelt-doc/);
   assert.match(source, /shouldPromotePublishedSnapshot[\s\S]*federal-register[\s\S]*transport-opensky/);
   assert.match(source, /stale: false, fallback: null/);
 });
@@ -1873,4 +1873,63 @@ test('GovInfo browser accepts both collection and normalized Feed/Pages rows wit
   }
   assert.equal(parse({ items: [{ id, publishedAt: 'invalid' }] }, feed)[0].publishedAt, null);
   assert.equal(parse({ items: [] }, feed).length, 0);
+});
+
+test('GDELT DOC never substitutes the global Pages sample for a different search', async () => {
+  const feed = JSON.parse(fs.readFileSync(feedsPath, 'utf8')).feeds.find(f => f.id === 'gdelt-doc');
+  const source = fs.readFileSync(path.join(root, 'gcp/feed-proxy/server.js'), 'utf8');
+  const query = 'global monitoring';
+  const body = JSON.stringify({ articles: [{ title: 'sample', seendate: '20270102T141500Z' }] });
+  let status = 403, snapshots = 0;
+  const urls = [];
+  const { context } = openAqFeedFixture({
+    resolveServerKey: () => '', applyProxy: url => url,
+    fetchWithTimeout: async url => {
+      urls.push(url);
+      if (!status) throw new Error('offline');
+      return new Response(status === 'empty' ? '{"articles":[]}' : body, {
+        status: status === 'empty' ? 200 : status, headers: { 'content-type': 'application/json' }
+      });
+    },
+    fetchLiveFallback: async () => {
+      snapshots++;
+      return { httpStatus: 200, body: '{"articles":[{"title":"global"}]}' };
+    }
+  });
+  for (const name of ['buildUrl', 'canUseLiveFeedFallback', 'gdeltArticleCount',
+    'isUsableStaleFeedPayload', 'shouldPromotePublishedSnapshot', 'markSnapshotFallback', 'markStaleFeedPayload']) {
+    const i = source.indexOf('function ' + name + '(');
+    assert.ok(i >= 0);
+    vm.runInContext(source.slice(i, source.indexOf('\n}', i) + 2), context);
+  }
+  const search = () => context.fetchFeed(feed, { query, force: true });
+  assert.equal((await search()).error, 'http_403');
+  assert.equal(urls[0], feed.url.replace('{{query}}', 'global%20monitoring'));
+  status = 200;
+  assert.equal((await search()).body, body);
+  status = 0;
+  const stale = await search();
+  assert.equal(stale.stale, true);
+  assert.equal(stale.body, body);
+  await assert.rejects(context.fetchFeed(feed, { query: 'another' }), /fetch_failed/);
+  assert.equal(snapshots, 0);
+  status = 403;
+  const cached = await context.fetchFeed(feed, { force: true });
+  assert.equal(cached.stale, true);
+  assert.equal(cached.fallback, 'live-cache');
+  const calls = urls.length;
+  assert.equal(await context.fetchFeed(feed), cached);
+  assert.equal((await context.fetchFeed(feed, { query })).body, body);
+  for (const options of [{ params: { query } }, { query, params: { timespan: '7d' } },
+    { key: 'other', keyParam: 'query' }, { query: [query] }]) {
+    assert.equal((await context.fetchFeed(feed, options)).error, 'unsupported_doc_options');
+  }
+  assert.equal(urls.length, calls);
+  assert.equal((await search()).stale, true);
+  assert.equal((await context.fetchFeed(feed, { query: 'another' })).error, 'http_403');
+  status = 'empty';
+  assert.equal((await search()).error, 'invalid_response');
+  assert.equal((await context.fetchFeed(feed, { query })).error, 'invalid_response');
+  assert.equal((await context.fetchFeed(feed, { force: true })).error, 'invalid_response');
+  assert.equal(snapshots, 1);
 });
