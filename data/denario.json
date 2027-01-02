@@ -1,0 +1,146 @@
+{
+  "kind": "source-highlights",
+  "summary": "Source records for review. 12 records; 0 sources unavailable; 0 using fallback data.",
+  "coverage": [
+    {
+      "sourceId": "bbc-world",
+      "sourceName": "BBC World",
+      "ok": true,
+      "configured": true,
+      "count": 30,
+      "fetchedUrl": "https://feeds.bbci.co.uk/news/world/rss.xml",
+      "proxyUsed": null,
+      "fallbackUsed": false
+    },
+    {
+      "sourceId": "federal-register",
+      "sourceName": "Federal Register",
+      "ok": true,
+      "configured": true,
+      "count": 20,
+      "fetchedUrl": "https://www.federalregister.gov/api/v1/documents?format=json&per_page=20&order=newest",
+      "proxyUsed": null,
+      "fallbackUsed": false
+    },
+    {
+      "sourceId": "eonet-events",
+      "sourceName": "NASA EONET Events",
+      "ok": true,
+      "configured": true,
+      "count": 27,
+      "fetchedUrl": "https://eonet.gsfc.nasa.gov/api/v3/events?days=30&limit=200",
+      "proxyUsed": null,
+      "fallbackUsed": false
+    },
+    {
+      "sourceId": "arxiv-rss-ai",
+      "sourceName": "arXiv RSS (cs.AI)",
+      "ok": true,
+      "configured": true,
+      "count": 334,
+      "fetchedUrl": "https://rss.arxiv.org/rss/cs.AI",
+      "proxyUsed": null,
+      "fallbackUsed": false
+    }
+  ],
+  "warnings": [],
+  "items": [
+    {
+      "title": "Jeremy Bowen: Successful wars have clear strategic objectives - this one hasn't",
+      "summary": "The United States and Israel have reignited their war against Iran. But what is the objective of this conflict?",
+      "source": "BBC World",
+      "url": "https://www.bbc.co.uk/news/articles/c5399x2vlkvwo?at_medium=RSS&at_campaign=rss",
+      "category": "news",
+      "publishedAt": 1798912586000
+    },
+    {
+      "title": "What we know about US and Israel's latest strikes on Iran",
+      "summary": "US President Donald Trump accuses Tehran of assassination plots, and of developing chemical and biological weapons.",
+      "source": "BBC World",
+      "url": "https://www.bbc.co.uk/news/articles/ck9ddqxx042do?at_medium=RSS&at_campaign=rss",
+      "category": "news",
+      "publishedAt": 1798912089000
+    },
+    {
+      "title": "What is the 'Mother of All Bombs' and how powerful is this US weapon?",
+      "summary": "The US says it has struck Iran's Farsi island using a bomb thought to be one of the most powerful non-nuclear weapons in its arsenal.",
+      "source": "BBC World",
+      "url": "https://www.bbc.co.uk/news/articles/cx7vv79ge32yo?at_medium=RSS&at_campaign=rss",
+      "category": "news",
+      "publishedAt": 1798903232000
+    },
+    {
+      "title": "Airworthiness Directives; The Boeing Company Airplanes",
+      "summary": "The FAA proposes to adopt a new airworthiness directive (AD) for certain The Boeing Company Model 737-700, -700C, -800, -900, and - 900ER series airplanes. This proposed AD was prompted by a determination that new or more restrictive airworthiness limitations are necessary. This proposed AD would require revising the existing maintenance or inspection program, as applicable, to incorporate new or more restrictive airworthiness limitations. The FAA is proposing this AD to address the unsafe co...",
+      "source": "Federal Register",
+      "url": "https://www.federalregister.gov/documents/2027/01/04/2026-26711/airworthiness-directives-the-boeing-company-airplanes",
+      "category": "gov",
+      "publishedAt": 1799020800000
+    },
+    {
+      "title": "Airworthiness Directives; Leonardo S.p.A. Helicopters",
+      "summary": "The FAA is adopting a new airworthiness directive (AD) for certain Leonardo S.p.A. Model AB139 and AW139 helicopters. This AD was prompted by reports of passenger cabin window seals found installed in a reversed orientation on certain fuselages during production which could result in detachment of the passenger cabin window. This AD requires inspecting the affected passenger cabin window seals, and depending on the results, performing corrective actions. The FAA is issuing this AD to address ...",
+      "source": "Federal Register",
+      "url": "https://www.federalregister.gov/documents/2027/01/04/2026-26710/airworthiness-directives-leonardo-spa-helicopters",
+      "category": "gov",
+      "publishedAt": 1799020800000
+    },
+    {
+      "title": "Airworthiness Directives; Bell Textron Canada Limited Helicopters",
+      "summary": "The FAA is superseding Airworthiness Directives (AD) 2022-23- 02 and AD 2022-27-08, which applied to certain Bell Textron Canada Limited (Bell) Model 407 helicopters. AD 2022-23-02 required incorporating into existing maintenance records requirements (airworthiness limitations) as specified in the airworthiness limitations section. AD 2022-27-08 required inspecting the tail boom attachment structure and reporting the inspection results. Since the FAA issued AD 2022-27-08, two additional broke...",
+      "source": "Federal Register",
+      "url": "https://www.federalregister.gov/documents/2027/01/04/2026-26709/airworthiness-directives-bell-textron-canada-limited-helicopters",
+      "category": "gov",
+      "publishedAt": 1799020800000
+    },
+    {
+      "title": "Prescribed Fire Rx Newton 0510, Newton, Texas",
+      "summary": "Wildfires • Magnitude 939 acres",
+      "source": "NASA EONET Events",
+      "url": "https://eonet.gsfc.nasa.gov/api/v3/events/EONET_27375",
+      "category": "disaster",
+      "publishedAt": 1797678660000
+    },
+    {
+      "title": "Iceberg B22A",
+      "summary": "Sea and Lake Ice • Magnitude 725 NM^2",
+      "source": "NASA EONET Events",
+      "url": "https://eonet.gsfc.nasa.gov/api/v3/events/EONET_2736",
+      "category": "disaster",
+      "publishedAt": 1797552000000
+    },
+    {
+      "title": "Iceberg D35",
+      "summary": "Sea and Lake Ice • Magnitude 90 NM^2",
+      "source": "NASA EONET Events",
+      "url": "https://eonet.gsfc.nasa.gov/api/v3/events/EONET_6474",
+      "category": "disaster",
+      "publishedAt": 1798675200000
+    },
+    {
+      "title": "SLMCoach: Context-Adaptive LM-Head Caching with Cross-Turn Reuse for Efficient Small Language Model Inference",
+      "summary": "arXiv:2612.49216v1 Announce Type: new Abstract: Small language models (SLMs) have emerged as a promising solution for privacy-preserving, low-latency artificial intelligence on edge devices. However, SLM inference remains constrained by memory footprint and data-movement overhead, with the vocabulary-dependent language modeling head (LM-head) constituting a substantial bottleneck. Existing vocabulary-reduction methods reduce these costs but typically treat queries independently, overlooking t...",
+      "source": "arXiv RSS (cs.AI)",
+      "url": "https://arxiv.org/abs/2612.49216",
+      "category": "research",
+      "publishedAt": 1798866000000
+    },
+    {
+      "title": "An Agent-Native Compliance Database: Verifiable Records, Erasure and Oversight for AI Agents under the EU AI Act, DORA and GDPR",
+      "summary": "arXiv:2612.49247v1 Announce Type: new Abstract: Organisations that run AI agents in regulated work must keep automatic records of what the agents did (EU AI Act Art. 12), protect them against tampering and deletion (DORA), erase personal data on request (GDPR Art. 17), keep people in control of the agents (AI Act Art. 14), and report incidents on fixed clocks. This paper evaluates every core feature of ZizkaDB, an agent-native compliance database, against those obligations, with eleven experi...",
+      "source": "arXiv RSS (cs.AI)",
+      "url": "https://arxiv.org/abs/2612.49247",
+      "category": "research",
+      "publishedAt": 1798866000000
+    },
+    {
+      "title": "Akili: Recognition of Prior Exposure Under Bounded Language Model Memory",
+      "summary": "arXiv:2612.49257v1 Announce Type: new Abstract: When a language model cannot reproduce a fact, should it search its history or report that the user never supplied it? We formalize prior exposure as membership of an address in a context and separate it from exact recall of the associated value. We derive a storage comparison for idealized addresses and a break-even condition for retrieval under false denials. In preliminary experiments on synthetic English facts, linear probes distinguished su...",
+      "source": "arXiv RSS (cs.AI)",
+      "url": "https://arxiv.org/abs/2612.49257",
+      "category": "research",
+      "publishedAt": 1798866000000
+    }
+  ],
+  "generatedAt": "2027-01-02T19:08:01.757Z"
+}

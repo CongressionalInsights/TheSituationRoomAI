@@ -1,0 +1,7 @@
+{
+  "id": "coinpaprika-global",
+  "fetchedAt": 1798916731533,
+  "contentType": "application/json",
+  "body": "{\"market_cap_usd\":1821005835575,\"volume_24h_usd\":58124462174,\"bitcoin_dominance_percentage\":52.37,\"cryptocurrencies_number\":11742,\"market_cap_ath_value\":4823580636226,\"market_cap_ath_date\":\"2025-10-05T10:10:00Z\",\"volume_24h_ath_value\":2461621335224,\"volume_24h_ath_date\":\"2022-03-26T03:05:00Z\",\"volume_24h_percent_from_ath\":-97.64,\"volume_24h_percent_to_ath\":4135.09,\"market_cap_change_24h\":-3.22,\"volume_24h_change_24h\":43.23,\"last_updated\":1798916376}\n",
+  "httpStatus": 200
+}

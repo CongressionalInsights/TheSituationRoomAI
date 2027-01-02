@@ -1,0 +1,25 @@
+{
+  "generatedAt": "2027-01-02T19:06:50.637Z",
+  "source": "openai",
+  "text": "- **Iran conflict:** US-Israeli strikes continue amid reported explosions in Tehran and Iranian vows of retaliation. Iran says it struck a British base in Cyprus; claims about Khamenei’s fate remain disputed. Oil and gasoline prices are expected to rise.\n\n- **US politics:** Democrats are taking charge of the House and targeting war policy, healthcare and Trump; two have called for his impeachment over the Iran strikes. Republicans are adjusting to the minority.\n\n- **Disasters:** A reported levee failure threatens life-threatening flooding along California’s Mojave River amid a broader storm. In Kashmir, the avalanche death toll has risen to 72, with several people still missing.",
+  "briefing": {
+    "policy": "terra-minimum-v1",
+    "requestedModel": "gpt-6.1-terra",
+    "requestedReasoningEffort": "none",
+    "maxOutputTokens": 1024,
+    "attempted": true,
+    "status": "completed",
+    "modelVerified": true,
+    "responseId": "resp_048373d88b7c48b0006b394acb699c87d29a78e38fa7b98911",
+    "servedModel": "gpt-6.1-terra",
+    "responseStatus": "completed",
+    "servedReasoningEffort": "none",
+    "httpStatus": 200,
+    "reason": null,
+    "usage": {
+      "inputTokens": 1293,
+      "outputTokens": 138,
+      "reasoningTokens": 0
+    }
+  }
+}
